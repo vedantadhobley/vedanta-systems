@@ -143,6 +143,11 @@ Vedanta is "not bought into anything with the current site except":
 2. **Easy to navigate and operate — desktop AND mobile.**
 3. It conveys the aesthetic.
 
+Shared semantics do not require identical mechanics. Hover and real pointer
+movement may expose information for a mouse; touch needs deliberate tap targets
+and must keep ordinary gestures free of side effects. Hybrid devices follow the
+active input instead of a user-agent or viewport classification.
+
 The redesign elevates the surface and the atmosphere. It never trades
 away operability or mobile fluency to do it. Sparse is the goal; slow
 or fiddly is failure.
