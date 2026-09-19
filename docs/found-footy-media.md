@@ -147,6 +147,12 @@ and explicit video `share_id`. It does not recreate legacy underscore fields or
 football meaning. It omits `og:video` for removed or unknown media while
 retaining event-specific page metadata.
 
+Production frontend `6ff32fd` repaired the crawler consumer after the direct
+presentation cutover. Live verification covered an available share, a removed
+historical share, and a two-byte `206 Partial Content` request through the
+advertised public video URL. The deployment record is in
+[the infrastructure notes](../deploy/INFRA-NOTES.md#11-found-footy-social-card-repair--2026-09-19).
+
 ## Required interaction contract
 
 - Every clip starts muted, inline, and requests autoplay at element

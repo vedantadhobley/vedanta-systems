@@ -128,6 +128,8 @@ visual redesign.
   production-only formatter consumes the same direct producer presentation
   contract as the browser; focused tests reject a return to legacy underscore
   fields and prevent unknown score context from falling back to the final score.
+  Repair `6ff32fd` is deployed and verified through the public crawler and
+  media routes.
 
 ---
 
@@ -289,6 +291,10 @@ Next:
   policies. Any future cross-date competition focus must be explicit and
   visible rather than hidden accordion memory; and
 - [ ] validate Safari, Chrome, and standalone behavior on a physical iPhone.
+- [ ] Add explicit Apple touch icons and a conventional favicon. A real iOS
+  share-card fetch on 2026-09-19 requested `/apple-touch-icon.png`,
+  `/apple-touch-icon-precomposed.png`, and `/favicon.ico`; all three currently
+  return 404. The manifest's SVG icon does not satisfy those legacy requests.
 
 ---
 

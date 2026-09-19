@@ -211,6 +211,11 @@ Pattern A vs B is the central architectural call here — see
   recovery and the silent-stream watchdog replace it and take one snapshot.
   btop's separate full-frame recovery contract is unchanged. Production runs
   frontend `46b8e4c`; see [the rollout record](./deploy/INFRA-NOTES.md#10-found-footy-route-owned-connectivity-rollout--2026-09-18).
+- **Found Footy social cards repaired (2026-09-19)**: frontend `6ff32fd`
+  moved the production OG process onto the direct producer presentation
+  contract after the old underscore adapter was removed. Available shares emit
+  playable video metadata; removed shares retain event-specific page cards.
+  See [the rollout record](./deploy/INFRA-NOTES.md#11-found-footy-social-card-repair--2026-09-19).
 - **Control feedback deployed (2026-09-13)**: frontend `3767bf9` snaps
   control state changes; the independent GitHub animation is unchanged. The API
   was not redeployed. Exact image, public checks, and rollback are in

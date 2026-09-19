@@ -376,3 +376,56 @@ Rollback image: `vedanta-systems-frontend:pre-route-owned-stream-20260918`,
 If rollback is authorized, retag that exact image as
 `vedanta-systems-prod-frontend`, recreate only `frontend` with `--no-deps
 --no-build`, and repeat public health, SSE, asset, and browser lifecycle checks.
+
+## 11. Found Footy social-card repair — 2026-09-19
+
+Deployed frontend `6ff32fdaf7ce95b0008ccda370061b6b059ac847` at
+2026-09-19 16:26 UTC. The earlier public-presentation cutover removed legacy
+underscore-shaped event fields, but the production-only OG process still used
+those fields. Every `v` plus `s` crawler request therefore rejected its event
+and returned the generic Found Footy card. Normal browser navigation and media
+delivery were unaffected.
+
+The OG process now consumes the same direct producer-owned fixture, event,
+presentation, and video fields as the browser. It uses event `id`, backend
+`kind` and `presentation`, direct clock fields, and explicit video `share_id`.
+It never reconstructs football meaning or substitutes the final fixture score
+when event score context is null.
+
+- Frontend image:
+  `sha256:45d9b2e2a7705c7c9baba7ad27c766ecc03ebcc1bfc65280b926af6e01ec89f0`.
+- Tags: `vedanta-systems-prod-frontend` and
+  `vedanta-systems-frontend:6ff32fd`; the revision label matches the source
+  commit above.
+- Public JavaScript and CSS remain `index-B-33WIdp.js` and
+  `index-BAlnLF7q.css`; the browser application did not change.
+- The API remained on image
+  `sha256:b4597f937d06775305d8b76084cef11ff012ef54f3a9e6795107578d38c84d28`.
+
+TypeScript, 40 active Found Footy and OG tests, syntax checks, the exact capped
+production build, and `git diff --check` passed. The optional external-NATS
+test remained skipped because `NATS_TEST_URL` was not set. End-to-end source
+verification used the real retained-share endpoint for both an available clip
+and a removed historical clip.
+
+Only `frontend` was recreated with `--no-deps --no-build`. nginx validation,
+portal and Found Footy health, and both online/synchronized btop feeds passed.
+The public iMessage crawler route returned event-specific title and description
+metadata for the removed share without advertising unavailable video. An
+available share returned the event card, `og:video`, and Twitter player tags;
+its public media route returned `206 Partial Content` for a two-byte range.
+Production logs then recorded an external social crawler requesting another
+real share and AppleCoreMedia fetching its advertised MP4 through successful
+range responses. The OG process logged no failures.
+
+The frontend has zero restarts and no OOM flag. The API identity and start time
+did not change; Found Footy, NATS, btop relays, databases, ingress, and
+application data were untouched. No migration, remote-node action, or upstream
+push occurred. Existing social clients may retain a previously cached generic
+preview for the same URL; a newly generated share is the clean acceptance case.
+
+Rollback image: `vedanta-systems-frontend:pre-og-card-fix-20260919`,
+`sha256:ed51f396a0c9da1417da30646d59de3753e38eaa9b2692404f887397e7fa16c3`.
+If rollback is authorized, retag that exact image as
+`vedanta-systems-prod-frontend`, recreate only `frontend` with `--no-deps
+--no-build`, and repeat public card, media-range, and health checks.
