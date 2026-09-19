@@ -24,7 +24,7 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist /app/dist
 
 # Copy OG server
-COPY og-server.js /app/og-server.js
+COPY og-server.cjs /app/og-server.cjs
 
 # Startup: nginx + og-server
 COPY start.sh /start.sh

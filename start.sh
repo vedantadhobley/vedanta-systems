@@ -5,7 +5,7 @@ set -e
 # This container is now just nginx + the OG image server.
 
 echo "Starting OG meta server on port 3002..."
-node /app/og-server.js &
+node /app/og-server.cjs &
 
 echo "Starting nginx on port 3000..."
 nginx -g 'daemon off;' &

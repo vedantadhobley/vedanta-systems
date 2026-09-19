@@ -124,7 +124,10 @@ visual redesign.
   non-empty date—pushes a clean history entry and releases it. Back and Forward
   restore both states.
 - [x] Update crawler metadata to omit `og:video` when a known share is removed
-  or unknown while keeping the historical fixture/event page card.
+  or unknown while keeping the historical fixture/event page card. The
+  production-only formatter consumes the same direct producer presentation
+  contract as the browser; focused tests reject a return to legacy underscore
+  fields and prevent unknown score context from falling back to the final score.
 
 ---
 

@@ -126,7 +126,7 @@ Found Footy's API:
   "found": true,
   "eventId": "00000000-0000-0000-0000-000000000000",
   "kickoff": "2026-08-14T16:00:00Z",
-  "fixture": { "_id": 123, "events": [] },
+  "fixture": { "id": 123, "events": [] },
   "media": {
     "share_id": "s_abc123",
     "state": "removed"
@@ -141,8 +141,11 @@ response when the event context exists. Event absence remains a BFF `404`, and
 upstream failure remains `502`. This preserves valid historical context even
 when a supplied share ID is unknown. A future share-only canonical URL would
 require a Found Footy-owned share-to-event lookup, but that is not required for
-the current `v` plus `s` contract. The OG server uses the same target projection
-and omits `og:video` for removed or unknown media while retaining page metadata.
+the current `v` plus `s` contract. The OG server uses the same direct producer
+presentation fields as React: event `id`, `kind`, `presentation`, clock fields,
+and explicit video `share_id`. It does not recreate legacy underscore fields or
+football meaning. It omits `og:video` for removed or unknown media while
+retaining event-specific page metadata.
 
 ## Required interaction contract
 

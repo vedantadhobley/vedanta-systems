@@ -22,7 +22,7 @@ browser
         ├─ /api/*                       → vedanta-systems-prod-api:3001 (Express, project-internal network)
         ├─ /api/{found-footy,spin-cycle}/refresh[/...] → return 404
         ├─ /api/btop-{luv,joi}, .../    → return 404 (only /stream + /health exposed; standalone viewer not public)
-        └─ User-Agent matches crawler   → error_page 418 → og-server.js on 127.0.0.1:3002 (dynamic OG meta tags)
+        └─ User-Agent matches crawler   → error_page 418 → og-server.cjs on 127.0.0.1:3002 (dynamic OG meta tags)
 ```
 
 In prod, Caddy = outside vs-prod, nginx = inside vs-prod. Different
@@ -180,7 +180,7 @@ only frontend in the workspace.
 | Express + project routers | `src/server/index.ts`, `src/server/routes/<project>.ts` | Per-project routers (found-footy Pattern B; spin-cycle/long-exposure Pattern A) and the NATS-backed btop router in both environments |
 | GitHub contribution BFF | `src/server/routes/github.ts` | Fixed-user GraphQL projection; server-only token; 15-minute cache |
 | Vite dev proxy | `vite.config.ts` | `/api/*` → `vedanta-systems-dev-api:3001` |
-| OG meta server | `og-server.js` + `start.sh` | Runs in vs-prod alongside nginx; resolves retained Found Footy targets and includes video metadata only for available media |
+| OG meta server | `og-server.cjs` + `start.sh` | Runs in vs-prod alongside nginx; consumes the direct Found Footy presentation projection, resolves retained targets, and includes video metadata only for available media |
 
 For agent-facing context that ties it together, start at `AGENTS.md`
 (this repo) and `~/workspace/proxy/CONVENTIONS.md` (the workspace

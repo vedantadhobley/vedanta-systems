@@ -58,7 +58,7 @@ The proxy stack itself lives in `~/workspace/proxy/`; its
 - **In-container nginx** (`nginx.conf`, prod only): the *internal*
   reverse proxy inside `vedanta-systems-prod`. Caddy fronts the outside
   of this container on `:3000`; nginx routes inside it between static
-  files, the OG server (`og-server.js`, social link unfurls for
+  files, the OG server (`og-server.cjs`, social link unfurls for
   crawlers via `error_page 418`), the API (`/api/*` →
   `vedanta-systems-prod-api:3001`), and btop SSE. Handles cache
   headers, 404s on internal-only webhook paths
@@ -147,7 +147,7 @@ Pattern A vs B is the central architectural call here — see
   BFF transport and browser integration belong here. The retired embedded
   source is archived; do not restore it as a build input. Recovery is documented
   in [the production record](./docs/btop-production.md#retired-source-archive--2026-09-11).
-- **Anything social-link related** (OG cards, Twitter cards, embed unfurls). Served by `og-server.js` via nginx's crawler routing (`error_page 418`). Production-only (dev doesn't run nginx).
+- **Anything social-link related** (OG cards, Twitter cards, embed unfurls). Served by `og-server.cjs` via nginx's crawler routing (`error_page 418`). Production-only (dev doesn't run nginx).
 
 ## Active state
 

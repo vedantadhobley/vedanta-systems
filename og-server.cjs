@@ -56,7 +56,7 @@ async function findEvent(eventId, shareId) {
       `${API_BASE}/api/found-footy/event/${encodeURIComponent(eventId)}${query}`,
     );
     if (!data?.found || !data.fixture) return null;
-    const event = data.fixture.events?.find(candidate => candidate._event_id === eventId);
+    const event = selectRetainedEvent(data.fixture, eventId);
     return event ? { fixture: data.fixture, event, mediaState: data.media?.state || null } : null;
   } catch (e) {
     console.error('Error finding event:', e);
@@ -64,54 +64,52 @@ async function findEvent(eventId, shareId) {
   }
 }
 
-// Event display label. Mirror of formatEventDetail() in
-// src/components/found-footy-browser.tsx — keep the two in sync by hand (og-server is
-// CommonJS + prod-only, so it can't import the TS version).
-function eventLabel(detail, kind) {
-  if (kind === 'card') return 'Red Card';
-  if (kind === 'penalty-miss') return 'Penalty Miss';
-  switch ((detail || '').toLowerCase()) {
-    case 'normal goal': return 'Goal';
-    case 'penalty': return 'Penalty Goal';
-    case 'own goal': return 'Own Goal';
-    case 'red card': return 'Red Card';
-    case 'missed penalty': return 'Penalty Miss';
-    default: return detail || 'Goal';
-  }
+function selectRetainedEvent(fixture, eventId) {
+  return fixture?.events?.find(candidate => candidate.id === eventId) || null;
+}
+
+function eventTeamName(fixture, event) {
+  if (event.team?.name) return event.team.name;
+  if (event.presentation?.team_side === 'home') return fixture.home?.name || null;
+  if (event.presentation?.team_side === 'away') return fixture.away?.name || null;
+  return null;
 }
 
 /**
  * Generate the share title.
  *
- * Scoring (goal / penalty goal / own goal):
+ * Scoring (goal / penalty goal / own goal) with known score context:
  *   "<scorer>[ (assister | pen. | o.g.)] — Home (X) - Y Away"
- *   Parens sit on the team whose score went up (event._scoring_team). An own goal's scorer is
- *   on the OTHER team, so we never attach a team to the name — the parens disambiguate which
- *   side scored. Only a normal goal carries an assister; penalty/own get a (pen.)/(o.g.) tag.
+ *   Parens sit on the backend-provided scoring side. Equal-clock or otherwise
+ *   ambiguous goals have null score context, so the card names the event and
+ *   team without inventing a scoreline.
  *
  * Non-scoring (red card / missed penalty):
- *   "<player> (<team>) — <label>", no score line. Here event._scoring_team is the player's own
- *   team, so naming it is unambiguous.
+ *   "<player> (<team>) — <label>", no score line.
  */
 function generateEventTitle(fixture, event) {
-  const { teams, goals } = fixture;
+  const homeName = fixture.home?.name || 'Home';
+  const awayName = fixture.away?.name || 'Away';
   const player = event.player?.name || 'Unknown';
-  const teamName = event._scoring_team === 'home' ? teams.home.name : teams.away.name;
+  const teamName = eventTeamName(fixture, event);
+  const label = event.presentation?.label || 'Event';
+  const score = event.presentation?.score_after;
+  const side = event.presentation?.team_side;
 
-  if (event._kind === 'card' || event._kind === 'penalty-miss') {
-    return `${player} (${teamName}) — ${eventLabel(event.detail, event._kind)}`;
+  if (event.kind !== 'goal' || !score) {
+    return teamName ? `${player} (${teamName}) — ${label}` : `${player} — ${label}`;
   }
 
-  const homeScore = event._score_after?.home ?? goals?.home ?? 0;
-  const awayScore = event._score_after?.away ?? goals?.away ?? 0;
-  const scoreLine = event._scoring_team === 'home'
-    ? `${teams.home.name} (${homeScore}) - ${awayScore} ${teams.away.name}`
-    : `${teams.home.name} ${homeScore} - (${awayScore}) ${teams.away.name}`;
+  const scoreLine = side === 'home'
+    ? `${homeName} (${score.home}) - ${score.away} ${awayName}`
+    : side === 'away'
+      ? `${homeName} ${score.home} - (${score.away}) ${awayName}`
+      : `${homeName} ${score.home} - ${score.away} ${awayName}`;
 
-  const detail = (event.detail || '').toLowerCase();
+  const normalizedLabel = label.toLowerCase();
   let tag = '';
-  if (detail === 'penalty') tag = ' (pen.)';
-  else if (detail === 'own goal') tag = ' (o.g.)';
+  if (normalizedLabel === 'penalty goal') tag = ' (pen.)';
+  else if (normalizedLabel === 'own goal') tag = ' (o.g.)';
   else if (event.assist?.name) tag = ` (${event.assist.name})`; // normal goal only
 
   return `${player}${tag} — ${scoreLine}`;
@@ -121,11 +119,11 @@ function generateEventTitle(fixture, event) {
  * Generate event display subtitle: "45' Goal - Scorer Name (Assister Name)".
  */
 function generateEventSubtitle(event) {
-  const timeStr = event.time?.extra
-    ? `${event.time.elapsed}+${event.time.extra}'`
-    : `${event.time?.elapsed || '?'}'`;
+  const timeStr = event.extra
+    ? `${event.minute}+${event.extra}'`
+    : `${Number.isFinite(event.minute) ? event.minute : '?'}'`;
 
-  const eventType = eventLabel(event.detail, event._kind);
+  const eventType = event.presentation?.label || 'Event';
   const scorerName = event.player?.name || 'Unknown';
   const assistName = event.assist?.name;
 
@@ -162,13 +160,13 @@ function generateVideoOgHtml(fixture, event, shareId, mediaState) {
   let vw = 1280, vh = 720; // 16:9 fallback; players read the real dimensions from the video itself
   if (shareId && mediaState === 'available') {
     videoUrl = `https://vedanta.systems/api/found-footy/video/${encodeURIComponent(shareId)}`;
-    const video = event._s3_videos?.find(v => v.url?.includes(shareId));
+    const video = event.videos?.find(v => v.share_id === shareId);
     if (video && video.width && video.height) { vw = video.width; vh = video.height; }
   }
 
   // Use site OG image as fallback (a real per-clip poster frame is a future enhancement).
   const imageUrl = 'https://vedanta.systems/og-image.png?v=3';
-  const encodedEventId = encodeURIComponent(event._event_id);
+  const encodedEventId = encodeURIComponent(event.id);
   const pageUrl = shareId
     ? `https://vedanta.systems/workspace/found-footy?v=${encodedEventId}&s=${encodeURIComponent(shareId)}`
     : `https://vedanta.systems/workspace/found-footy?v=${encodedEventId}`;
@@ -268,36 +266,49 @@ function escapeHtml(text) {
     .replace(/'/g, '&#039;');
 }
 
-const server = http.createServer(async (req, res) => {
-  try {
-    const url = new URL(req.url, `http://${req.headers.host}`);
-    const path = url.pathname;
-    const eventId = url.searchParams.get('v');
-    const shareId = url.searchParams.get('s');
+function createOgServer() {
+  return http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url, `http://${req.headers.host}`);
+      const path = url.pathname;
+      const eventId = url.searchParams.get('v');
+      const shareId = url.searchParams.get('s');
 
-    console.log(`[OG Server] ${req.method} ${path}`);
+      console.log(`[OG Server] ${req.method} ${path}`);
 
-    let html;
-    if (eventId) {
-      const result = await findEvent(eventId, shareId);
-      if (result) {
-        html = generateVideoOgHtml(result.fixture, result.event, shareId, result.mediaState);
+      let html;
+      if (eventId) {
+        const result = await findEvent(eventId, shareId);
+        if (result) {
+          html = generateVideoOgHtml(result.fixture, result.event, shareId, result.mediaState);
+        } else {
+          html = generateDefaultOgHtml(path);
+        }
       } else {
         html = generateDefaultOgHtml(path);
       }
-    } else {
-      html = generateDefaultOgHtml(path);
+
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(html);
+    } catch (err) {
+      console.error('[OG Server] Error:', err);
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      res.end('Internal Server Error');
     }
+  });
+}
 
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(html);
-  } catch (err) {
-    console.error('[OG Server] Error:', err);
-    res.writeHead(500, { 'Content-Type': 'text/plain' });
-    res.end('Internal Server Error');
-  }
-});
+if (require.main === module) {
+  const server = createOgServer();
+  server.listen(PORT, () => {
+    console.log(`[OG Server] Running on port ${PORT}`);
+  });
+}
 
-server.listen(PORT, () => {
-  console.log(`[OG Server] Running on port ${PORT}`);
-});
+module.exports = {
+  createOgServer,
+  generateEventSubtitle,
+  generateEventTitle,
+  generateVideoOgHtml,
+  selectRetainedEvent,
+};
