@@ -112,12 +112,10 @@ interface InitialVideoParams {
 interface FoundFootyBrowserProps {
   fixtures: Fixture[]
   dateIntent: 'live' | 'pinned'
-  isLoading: boolean  // True until first SSE data received
+  isLoading: boolean  // True until the first authoritative fixture snapshot settles
   isChangingDate?: boolean  // True during date navigation (prevents scroll reset)
   initialVideo?: InitialVideoParams | null  // From URL params
   hasSharedVideoRoute: boolean  // Router entry has v; local overlay URL reflection does not
-  onPauseStream?: () => void   // Called when video modal opens
-  onResumeStream?: () => void  // Called when video modal closes
   // Calendar navigation
   currentDate: string          // YYYY-MM-DD format
   navigableDates: string[]     // Dates the user can navigate to (descending). See FootyStreamContext.
@@ -142,8 +140,6 @@ export function FoundFootyBrowser({
   isChangingDate,
   initialVideo,
   hasSharedVideoRoute,
-  onPauseStream,
-  onResumeStream,
   currentDate,
   navigableDates,
   onSelectDate,
@@ -242,17 +238,13 @@ export function FoundFootyBrowser({
   // Memoize close handler to prevent VideoModal re-renders
   const closeVideoModal = useCallback(() => {
     setVideoModal(null)
-    // Resume SSE connection when video closes
-    onResumeStream?.()
-  }, [onResumeStream])
+  }, [])
   
-  // Open video modal and pause SSE to reduce memory pressure
+  // Video playback and live data have independent lifecycles.
   const openVideoModal = useCallback((info: VideoInfo) => {
-    // Pause SSE connection when video opens
-    onPauseStream?.()
     if (info.shareId) onOpenVideoRoute?.(info.eventId, info.shareId)
     setVideoModal(info)
-  }, [onPauseStream, onOpenVideoRoute])
+  }, [onOpenVideoRoute])
 
   const allFixtures = useMemo(() => orderFixturesForPresentation(fixtures), [fixtures])
 
@@ -331,7 +323,6 @@ export function FoundFootyBrowser({
     const firstFrame = requestAnimationFrame(() => {
       secondFrame = requestAnimationFrame(() => {
         if (cancelled) return
-        if (mediaState === 'available') onPauseStream?.()
         setVideoModal({
           url,
           shareId,
@@ -347,7 +338,7 @@ export function FoundFootyBrowser({
       cancelAnimationFrame(firstFrame)
       if (secondFrame) cancelAnimationFrame(secondFrame)
     }
-  }, [initialVideo, sharedTarget, sharedTargetStatus, onPauseStream])
+  }, [initialVideo, sharedTarget, sharedTargetStatus])
 
   // Format kickoff time like "19:30 EST" - respects timezone toggle
   const formatKickoff = useCallback((dateStr: string) => {
@@ -402,11 +393,8 @@ export function FoundFootyBrowser({
     setExpandedCompetition(null)
     setExpandedFixture(null)
     setExpandedEvent(null)
-    setVideoModal(current => {
-      if (current && (current.mediaState || 'available') === 'available') onResumeStream?.()
-      return null
-    })
-  }, [hasSharedVideoRoute, onResumeStream])
+    setVideoModal(null)
+  }, [hasSharedVideoRoute])
   
   // During date change, show old fixtures to prevent layout collapse
   // Once new data arrives (isChangingDate becomes false), show new fixtures

@@ -180,17 +180,28 @@ recency timestamp.
 
 ## Snapshot and recovery
 
+The Found Footy route owns one browser SSE connection while the document is
+visible. Selected date, live-versus-pinned intent, search, and video playback
+do not open, close, or replace it. Route exit, `visibilitychange` to hidden,
+and `pagehide` close it. A visible stream with no message for 75 seconds is
+treated as stalled; the BFF heartbeat interval is 30 seconds.
+
 The browser takes one complete `GET /api/found-footy/fixtures` snapshot on:
 
 - initial provider setup;
 - every SSE connection marker, including reconnection;
 - BFF-to-NATS connect or reconnect;
-- `visibilitychange` to visible;
-- `pageshow`, including back-forward-cache restore;
-- browser `online`;
-- deliberate stream resume after video playback;
+- the replacement connection after `visibilitychange`, `pageshow`, or browser
+  `online` recovery;
 - active-timezone midnight; and
 - timezone-mode change.
+
+Visibility, page-cache, and network recovery signals are coalesced before they
+replace the stream. The new connection's marker requests one snapshot after
+the BFF has registered the browser, closing the non-replaying gap. Opening a
+video does not weaken live-data correctness and requires no later recovery.
+Changing dates filters the retained complete fixture window and performs no
+network request.
 
 Requests have an abort controller and generation. Only the newest snapshot may
 commit. A shared journal retains the latest 200 live messages. Snapshot,
@@ -269,6 +280,11 @@ REST recovery. It is not a physical-browser test. Validation also builds both
 production Dockerfiles and smoke-loads the BFF router from its built image;
 the API image must include the shared event and diagnostics helpers.
 
+The [browser connectivity harness](../tests/found-footy-connectivity/README.md)
+uses the normal dev frontend and real BFF SSE endpoint with a controlled public
+fixture snapshot. It proves one connection across date/video interactions and
+one snapshot after a coalesced wake burst in Chromium and mobile-sized WebKit.
+
 **Pre-deployment verification (2026-09-08):** all 38 focused tests passed in the
 isolated NATS gate, with no skipped tests. Type-check, both production image
 builds, and the API-image router smoke test passed. Changed-file ESLint has no
@@ -317,7 +333,8 @@ pinned historical view stays pinned but still revalidates.
 The live view renders every playing fixture in the API window, including a
 match that kicked off on the previous day. Non-playing fixtures remain scoped
 to the selected timezone-local kickoff date. Pinned views scope every fixture
-to their selected date.
+to their selected date. The same route-owned stream continues patching the
+complete fixture window while a historical date is selected.
 
 A shared target uses pinned date behavior but remains separate route intent.
 Its programmatic timezone-local date selection preserves `v` and `s`; only a

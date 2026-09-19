@@ -292,8 +292,6 @@ function FoundFootyContent() {
     isBackendOnline, 
     isLoading,
     isChangingDate,
-    pauseStream, 
-    resumeStream,
     currentDate,
     navigableDates,
     setDate,
@@ -362,8 +360,6 @@ function FoundFootyContent() {
         isChangingDate={isChangingDate}
         initialVideo={initialVideo}
         hasSharedVideoRoute={routeTarget !== null}
-        onPauseStream={pauseStream}
-        onResumeStream={resumeStream}
         currentDate={currentDate}
         navigableDates={navigableDates}
         onSelectDate={handleSelectDate}

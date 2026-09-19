@@ -1104,3 +1104,34 @@ event or parent is missing, fetch and replace the complete parent fixture;
 never append an unordered partial event. Preserve null event score context and
 null team side as unknown. Existing tabs must reload the new bundle; do not add
 a permanent legacy path or versioned compatibility layer.
+
+## 2026-09-18 — own Found Footy connectivity by route
+
+**Context.** The browser closed Found Footy's SSE connection for pinned dates
+and video playback. That policy survived from an older design that treated an
+idle SSE connection as a likely page-performance cost. It made a playing match
+on a pinned kickoff date stale, forced video close to reconcile, and made date
+navigation refetch the complete fixture window the browser already retained.
+
+**Decision.** The route-scoped provider owns one SSE connection while the
+document is visible and not page-cache suspended. Selected date, live-versus-
+pinned intent, search, shared-target state, and video playback do not affect
+its lifetime. Date selection filters the complete backend-provided fixture
+window locally. Past navigation contains only fixture-bearing dates, today is
+always present, and only the first fixture-bearing future date is exposed;
+timezone bucketing is browser presentation, while Found Footy remains the
+authority for window membership and fixture lifecycle.
+
+Close the stream on route exit, hidden visibility, or `pagehide`. Coalesce
+visibility, `pageshow`, and online recovery into one replacement connection;
+its registered `connected` marker requests the authoritative snapshot. Treat
+75 seconds without any SSE message as a silent stall against the BFF's
+30-second heartbeat, restart, then reconcile. Keep transport connection and
+backend/data freshness separate. btop keeps its independent full-frame-first,
+frame-freshness contract; do not force both systems through one abstraction.
+
+**Consequences.** A previous-day playing fixture remains live both in today's
+carryover and when its kickoff date is pinned. Opening or closing a clip causes
+no stream churn, REST read, or page-state handoff. Core NATS and browser SSE
+remain non-replaying, so every actual replacement connection still requires a
+REST snapshot. Route-owned streaming removes work rather than adding it.

@@ -67,6 +67,12 @@ visual redesign.
   Producer `d256c7e` and consumer `64dd22e` are live. Public REST shape, search
   provenance, SSE connection, NATS subscription, and adjacent btop health
   passed the [deployment checks](../deploy/INFRA-NOTES.md#9-found-footy-public-presentation-consumer-rollout--2026-09-18).
+- [x] Make the Found Footy browser stream route-owned in source. Pinned dates
+  and videos retain the same stream; date changes filter the existing backend
+  window without fetching. Hidden/page-cache suspension closes it, while
+  coalesced wake/network recovery and a silent-stream watchdog replace it and
+  take one snapshot. The [Chromium and mobile-WebKit lifecycle checks](../tests/found-footy-connectivity/README.md)
+  pass. Record deployment separately.
 - [ ] Trace natural clip changes and zero-candidate completion through client
   application before closing FF-085/FF-086. Existing browser tabs must load
   the new bundle; reconnect alone does not update JavaScript. The

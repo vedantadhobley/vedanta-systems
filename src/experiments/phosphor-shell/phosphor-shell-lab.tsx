@@ -77,8 +77,6 @@ function FoundFootySurface() {
     isBackendOnline,
     isLoading,
     isChangingDate,
-    pauseStream,
-    resumeStream,
     currentDate,
     navigableDates,
     setDate,
@@ -118,8 +116,6 @@ function FoundFootySurface() {
         isChangingDate={isChangingDate}
         initialVideo={initialVideo}
         hasSharedVideoRoute={initialVideo !== null}
-        onPauseStream={pauseStream}
-        onResumeStream={resumeStream}
         currentDate={currentDate}
         navigableDates={navigableDates}
         onSelectDate={(date) => {

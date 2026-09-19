@@ -99,6 +99,19 @@ export function dateIntentForSelection(selectedDate: string, today: string): Foo
   return selectedDate === today ? 'live' : 'pinned'
 }
 
+export function navigableFootyDates(availableDates: readonly string[], today: string): string[] {
+  const fixtureDates = new Set(availableDates)
+  const past = [...fixtureDates].filter(date => date < today)
+  const firstFuture = [...fixtureDates].filter(date => date > today).sort()[0]
+  const navigable = new Set([...past, today])
+  if (firstFuture) navigable.add(firstFuture)
+  return [...navigable].sort().reverse()
+}
+
+export function shouldConnectFootyStream(visibility: string, pageSuspended: boolean): boolean {
+  return visibility === 'visible' && !pageSuspended
+}
+
 export function mergeSharedTargetFixture(
   fixtures: readonly Fixture[],
   target: SharedEventTargetResponse | null,

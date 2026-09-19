@@ -13,6 +13,7 @@ import {
   applyFootyLiveEvent,
   createFootyLiveJournal,
   dateIntentForSelection,
+  navigableFootyDates,
   formatFixtureIndicator,
   isFixturesResponse,
   isFootyLiveEvent,
@@ -23,6 +24,7 @@ import {
   replaceEvent,
   replaceFixturesById,
   resolveRecoveryDate,
+  shouldConnectFootyStream,
 } from './found-footy-live'
 import { formatEventSubtitle, formatEventTitle } from './found-footy-display'
 
@@ -236,4 +238,21 @@ test('wake recovery follows live intent and preserves pinned intent', () => {
   assert.equal(resolveRecoveryDate('pinned', '2026-08-29', '2026-08-30'), '2026-08-29')
   assert.equal(dateIntentForSelection('2026-08-30', '2026-08-30'), 'live')
   assert.equal(dateIntentForSelection('2026-08-29', '2026-08-30'), 'pinned')
+})
+
+test('date navigation omits empty history, always includes today, and exposes one fixture-bearing future day', () => {
+  assert.deepEqual(
+    navigableFootyDates(
+      ['2026-08-31', '2026-08-28', '2026-09-03', '2026-08-28', '2026-09-01'],
+      '2026-08-30',
+    ),
+    ['2026-08-31', '2026-08-30', '2026-08-28'],
+  )
+  assert.deepEqual(navigableFootyDates([], '2026-08-30'), ['2026-08-30'])
+})
+
+test('route visibility owns the Found Footy stream independently of date intent', () => {
+  assert.equal(shouldConnectFootyStream('visible', false), true)
+  assert.equal(shouldConnectFootyStream('hidden', false), false)
+  assert.equal(shouldConnectFootyStream('visible', true), false)
 })

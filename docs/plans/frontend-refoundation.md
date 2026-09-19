@@ -178,10 +178,10 @@ Connection status and data freshness are separate. “SSE connected” does not
 mean “snapshot current,” and a disconnected stream does not erase the last
 valid data. The UI must be able to show both facts.
 
-Opening a video must not silently weaken data correctness. If playback still
-pauses the Found Footy stream for a measured resource reason, closing the modal
-must reconcile a snapshot before or with reconnect. Prefer independent media
-and live-data ownership when testing shows the stream can remain open.
+Found Footy's media and live-data lifecycles are independent. Opening a video
+does not pause or replace the route-owned stream. Date selection also leaves
+the stream intact. Hidden/page-cache suspension closes it, and the replacement
+connection reconciles before its state is treated as current.
 
 ## Interaction and accessibility contract
 
@@ -257,9 +257,14 @@ causes scroll lag or keeps the mobile radio awake fails the gate.
 - **Landed:** mount its provider at the Found Footy route, not above the router.
 - **Landed in FF-077:** live versus pinned date intent; playing carryover;
   complete initial/recovery snapshots; wake, page restore, network, stream,
-  midnight, timezone, and deliberate-resume reconciliation; abort/generation
+  midnight, and timezone reconciliation; abort/generation
   protection for snapshots; targeted fixture/status/video updates; and an
   IANA-consistent date index derived from the complete snapshot.
+- **Landed in source:** the route, not selected date or video playback, owns
+  one visible-document SSE connection. Date selection filters the retained
+  backend window without a REST read. Lifecycle wake signals coalesce into one
+  replacement stream and snapshot; a heartbeat watchdog recovers silent
+  stalls. btop retains its distinct full-frame recovery contract.
 - Resolve the remaining split staging match-day defect in the
   [timezone todo](../todo.md).
 - **Landed for shared targets:** abort and generation-protect superseded

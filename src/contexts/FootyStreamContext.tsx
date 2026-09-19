@@ -16,8 +16,10 @@ import {
   isSearchResponse,
   isSharedEventTargetResponse,
   mergeSharedTargetFixture,
+  navigableFootyDates,
   resolveRecoveryDate,
   recoverFootyParent,
+  shouldConnectFootyStream,
   type FootyLiveEvent,
   type EventRecovery,
 } from '@/lib/found-footy-live'
@@ -25,6 +27,8 @@ import { orderFixturesForPresentation } from '@/lib/found-footy-presentation'
 import { createFootyDiagnostics } from '@/lib/found-footy-diagnostics'
 
 const API_BASE = import.meta.env.VITE_FOOTY_API_URL || '/api/found-footy'
+const STREAM_STALE_MS = 75_000
+const STREAM_WATCHDOG_MS = 15_000
 
 interface FootyState {
   currentDate: string
@@ -53,8 +57,6 @@ interface FootyContextValue extends FootyState {
   getLiveDiagnostics: ReturnType<typeof createFootyDiagnostics>['snapshot']
   navigableDates: string[]
   setDate: (date: string) => void
-  pauseStream: () => void
-  resumeStream: () => void
   resolveSharedTarget: (eventId: string, shareId?: string) => Promise<boolean>
   clearSharedTarget: () => void
   enterSearch: () => void
@@ -91,7 +93,10 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
   const eventSourceRef = useRef<EventSource | null>(null)
   const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const reconnectAttempts = useRef(0)
-  const isPausedRef = useRef(false)
+  const streamSuspendedRef = useRef(false)
+  const streamLastMessageAtRef = useRef<number | null>(null)
+  const connectSSERef = useRef<() => void>(() => {})
+  const dateTransitionFrameRef = useRef<number | null>(null)
   const currentDateRef = useRef(state.currentDate)
   const dateIntentRef = useRef<FootyDateIntent>(state.dateIntent)
   const snapshotAbortRef = useRef<AbortController | null>(null)
@@ -406,27 +411,36 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
   }, [fetchFixtureSnapshot, getToday, resolveSharedTarget])
   reconcileRef.current = reconcile
 
+  const disconnectSSE = useCallback(() => {
+    if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current)
+    reconnectTimeoutRef.current = null
+    eventSourceRef.current?.close()
+    eventSourceRef.current = null
+    streamLastMessageAtRef.current = null
+    setState(current => ({ ...current, isConnected: false }))
+  }, [])
+
   const connectSSE = useCallback(() => {
     if (
-      (dateIntentRef.current !== 'live' && !targetRequestRef.current) ||
-      isPausedRef.current ||
-      document.visibilityState === 'hidden'
+      eventSourceRef.current ||
+      !shouldConnectFootyStream(document.visibilityState, streamSuspendedRef.current)
     ) return
 
-    if (eventSourceRef.current) eventSourceRef.current.close()
     const eventSource = new EventSource(`${API_BASE}/stream`)
     eventSourceRef.current = eventSource
+    streamLastMessageAtRef.current = Date.now()
 
     eventSource.onopen = () => {
       reconnectAttempts.current = 0
-      setState(current => ({ ...current, isConnected: true, isBackendOnline: true, error: null }))
+      setState(current => ({ ...current, isConnected: true, error: null }))
     }
 
     eventSource.onmessage = message => {
-      if (eventSourceRef.current !== eventSource || (dateIntentRef.current !== 'live' && !targetRequestRef.current)) {
+      if (eventSourceRef.current !== eventSource) {
         diagnostics.record({ stage: 'client_receipt', outcome: 'ignored', reason: 'inactive-stream' })
         return
       }
+      streamLastMessageAtRef.current = Date.now()
       try {
         const event: unknown = JSON.parse(message.data)
         if (!event || typeof event !== 'object') throw new Error('invalid SSE body')
@@ -435,9 +449,9 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
         if (type === 'connected') {
           // Registration happens before this marker is written. Snapshot now
           // to close the initial/reconnect gap, then replay any concurrent SSE.
-          void reconcile('sse-connected')
+          requestResync('sse-connected')
         } else if (type === 'resync') {
-          void reconcile(String((event as { reason?: unknown }).reason || 'stream-resync'))
+          requestResync(String((event as { reason?: unknown }).reason || 'stream-resync'))
         } else if (isFootyLiveEvent(event)) {
           diagnostics.record({ stage: 'client_receipt', outcome: 'received',
             ...(event.type === 'event_update' ? { event_id: event.event_id, fixture_id: event.fixture_id } : {}) })
@@ -460,28 +474,20 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
 
     eventSource.onerror = () => {
       if (eventSourceRef.current !== eventSource) return
-      setState(current => ({ ...current, isConnected: false }))
-      eventSourceRef.current?.close()
-      eventSourceRef.current = null
-      if (
-        isPausedRef.current ||
-        (dateIntentRef.current !== 'live' && !targetRequestRef.current) ||
-        document.visibilityState === 'hidden'
-      ) return
+      disconnectSSE()
+      if (!shouldConnectFootyStream(document.visibilityState, streamSuspendedRef.current)) return
 
       const delay = Math.min(1000 * Math.pow(2, reconnectAttempts.current), 30000)
       reconnectAttempts.current++
-      reconnectTimeoutRef.current = setTimeout(connectSSE, delay)
+      reconnectTimeoutRef.current = setTimeout(() => connectSSERef.current(), delay)
     }
-  }, [applyLiveEvent, reconcile, diagnostics, requestResync])
+  }, [applyLiveEvent, diagnostics, disconnectSSE, requestResync])
+  connectSSERef.current = connectSSE
 
-  const disconnectSSE = useCallback(() => {
-    if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current)
-    reconnectTimeoutRef.current = null
-    eventSourceRef.current?.close()
-    eventSourceRef.current = null
-    setState(current => ({ ...current, isConnected: false }))
-  }, [])
+  const restartSSE = useCallback(() => {
+    disconnectSSE()
+    connectSSERef.current()
+  }, [disconnectSSE])
 
   const setDate = useCallback((date: string) => {
     for (const controller of parentRequests.current.values()) controller.abort()
@@ -491,36 +497,18 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
     dateIntentRef.current = intent
     currentDateRef.current = date
     setState(current => ({ ...current, currentDate: date, dateIntent: intent, isChangingDate: true, parentRecoveries: [] }))
-    void fetchFixtureSnapshot(false)
-  }, [clearSharedTarget, fetchFixtureSnapshot, getToday])
-
-  useEffect(() => {
-    const targetActive = state.sharedTargetStatus !== 'idle'
-    if ((state.dateIntent === 'live' || targetActive) && !state.isChangingDate && !state.isLoading) connectSSE()
-    else if (state.dateIntent === 'pinned') disconnectSSE()
-  }, [state.dateIntent, state.sharedTargetStatus, state.isChangingDate, state.isLoading, connectSSE, disconnectSSE])
+    if (dateTransitionFrameRef.current !== null) cancelAnimationFrame(dateTransitionFrameRef.current)
+    dateTransitionFrameRef.current = requestAnimationFrame(() => {
+      dateTransitionFrameRef.current = null
+      setState(current => ({ ...current, isChangingDate: false }))
+    })
+  }, [clearSharedTarget, getToday])
 
   const today = getToday()
-  const navigableDates = useMemo(() => {
-    const past = state.availableDates.filter(date => date < today)
-    const firstFuture = [...state.availableDates].filter(date => date > today).sort()[0]
-    const dates = new Set<string>([...past, today])
-    if (firstFuture) dates.add(firstFuture)
-    return [...dates].sort().reverse()
-  }, [state.availableDates, today])
-
-  const pauseStream = useCallback(() => {
-    if (isPausedRef.current) return
-    isPausedRef.current = true
-    disconnectSSE()
-  }, [disconnectSSE])
-
-  const resumeStream = useCallback(() => {
-    if (!isPausedRef.current) return
-    isPausedRef.current = false
-    void reconcile('deliberate-resume')
-    if (dateIntentRef.current === 'live' || targetRequestRef.current) connectSSE()
-  }, [connectSSE, reconcile])
+  const navigableDates = useMemo(
+    () => navigableFootyDates(state.availableDates, today),
+    [state.availableDates, today],
+  )
 
   const initialSetupDone = useRef(false)
   useEffect(() => {
@@ -530,8 +518,8 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
     currentDateRef.current = initialToday
     dateIntentRef.current = 'live'
     setState(current => ({ ...current, currentDate: initialToday, dateIntent: 'live' }))
-    void fetchFixtureSnapshot(true)
-  }, [fetchFixtureSnapshot, getToday])
+    requestResync('initial')
+  }, [getToday, requestResync])
 
   // A timezone-mode change preserves explicit pinned intent. A live view
   // follows the newly calculated day and re-buckets the complete snapshot.
@@ -539,31 +527,65 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (previousModeRef.current === mode) return
     previousModeRef.current = mode
-    void reconcile('timezone-change')
-  }, [mode, reconcile])
+    requestResync('timezone-change')
+  }, [mode, requestResync])
 
   useEffect(() => {
-    const recover = (reason: string) => {
-      if (document.visibilityState === 'hidden') return
-      void reconcile(reason)
-      if (dateIntentRef.current === 'live' && !isPausedRef.current) connectSSE()
+    let wakeTimer: ReturnType<typeof setTimeout> | null = null
+    let forceRestart = false
+    const scheduleWake = (restart: boolean) => {
+      forceRestart ||= restart
+      if (wakeTimer) return
+      wakeTimer = setTimeout(() => {
+        wakeTimer = null
+        if (!shouldConnectFootyStream(document.visibilityState, streamSuspendedRef.current)) return
+        reconnectAttempts.current = 0
+        const shouldRestart = forceRestart
+        forceRestart = false
+        if (shouldRestart) restartSSE()
+        else connectSSERef.current()
+      }, 0)
     }
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') recover('visibility-resume')
+      if (document.visibilityState === 'visible') scheduleWake(false)
       else disconnectSSE()
     }
-    const onPageShow = () => recover('pageshow')
-    const onOnline = () => recover('online')
+    const onPageHide = () => {
+      streamSuspendedRef.current = true
+      disconnectSSE()
+    }
+    const onPageShow = () => {
+      streamSuspendedRef.current = false
+      scheduleWake(true)
+    }
+    const onOnline = () => scheduleWake(true)
 
+    connectSSERef.current()
     document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', onPageHide)
     window.addEventListener('pageshow', onPageShow)
     window.addEventListener('online', onOnline)
     return () => {
+      if (wakeTimer) clearTimeout(wakeTimer)
       document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', onPageHide)
       window.removeEventListener('pageshow', onPageShow)
       window.removeEventListener('online', onOnline)
     }
-  }, [connectSSE, disconnectSSE, reconcile])
+  }, [disconnectSSE, restartSSE])
+
+  useEffect(() => {
+    const watchdog = setInterval(() => {
+      const lastMessageAt = streamLastMessageAtRef.current
+      if (
+        eventSourceRef.current &&
+        lastMessageAt !== null &&
+        shouldConnectFootyStream(document.visibilityState, streamSuspendedRef.current) &&
+        Date.now() - lastMessageAt > STREAM_STALE_MS
+      ) restartSSE()
+    }, STREAM_WATCHDOG_MS)
+    return () => clearInterval(watchdog)
+  }, [restartSSE])
 
   // Advance a live view at the active timezone's midnight even if the tab
   // remains foregrounded and no stream event happens at the boundary.
@@ -576,19 +598,20 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
         : new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
       timer = setTimeout(() => {
         if (dateIntentRef.current === 'live' && document.visibilityState !== 'hidden') {
-          void reconcile('midnight')
+          requestResync('midnight')
         }
         schedule()
       }, Math.max(1000, next - now.getTime() + 250))
     }
     schedule()
     return () => clearTimeout(timer)
-  }, [mode, reconcile])
+  }, [mode, requestResync])
 
   useEffect(() => () => {
     for (const controller of parentRequests.current.values()) controller.abort()
     parentRequests.current.clear()
     if (resyncTimer.current) clearTimeout(resyncTimer.current)
+    if (dateTransitionFrameRef.current !== null) cancelAnimationFrame(dateTransitionFrameRef.current)
     snapshotAbortRef.current?.abort()
     targetAbortRef.current?.abort()
     if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current)
@@ -653,8 +676,6 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
     fixtures: renderedFixtures,
     navigableDates,
     setDate,
-    pauseStream,
-    resumeStream,
     resolveSharedTarget,
     clearSharedTarget,
     enterSearch,

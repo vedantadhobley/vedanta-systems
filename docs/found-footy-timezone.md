@@ -63,6 +63,13 @@ the navigation index and final rendering; a fixed current offset cannot diverge
 from historical daylight-saving rules. The older BFF `/dates` adapter remains
 available but the FF-077 provider no longer calls it.
 
+Found Footy owns which fixtures belong in the returned API window. The browser
+does not invent empty schedule days or infer provider lifecycle. From that
+window it exposes every fixture-bearing past date, always inserts the active
+timezone's current date, and exposes only the first fixture-bearing future
+date. Date selection filters the retained window locally; it does not refetch
+fixtures or change the route-owned SSE connection.
+
 ### Client: `navigableDates`
 
 In `FootyStreamContext.tsx`, the mode-bucketed date list is filtered against
@@ -89,11 +96,10 @@ amplification and naturally covers timezone edges.
 ### BFF: `/search?q=<query>` endpoint
 
 The BFF proxies the Found Footy Go search endpoint, which matches competition,
-team, scorer, and assist names and returns complete fixtures with authoritative
-field-level match provenance. The BFF reshapes that provenance into the legacy
-frontend's highlight metadata and groups results by **UTC date**. It does not
-repeat text normalization or matching, and it does not apply the user's
-navigation cutoff.
+team, scorer, and assist names and returns a flat collection of complete
+fixtures with authoritative `search_match` provenance. The BFF preserves that
+projection directly. It does not repeat text normalization or matching, group
+by date, or apply the user's navigation cutoff.
 
 ### Client: `filteredSearchResults`
 

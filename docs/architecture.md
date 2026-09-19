@@ -56,8 +56,12 @@ is mounted only while its route is visible, so its snapshot requests, target
 lookups, timers, and SSE connection end on route exit. Spin Cycle's provider
 still sits above the router and can fetch while another route is visible.
 FF-077 gives Found Footy a complete authoritative snapshot plus targeted SSE
-replacements and reconciles wake, reconnect, page restore, online, video
-resume, midnight, and timezone changes. Visible freshness state remains open.
+replacements. One route-owned stream remains open across date selection,
+search, and video playback. Hidden/page-cache suspension closes it; a
+coalesced visibility, page restore, online, reconnect, or silent-stall recovery
+opens one replacement stream whose registration marker triggers an
+authoritative snapshot. Midnight and timezone changes also reconcile. Visible
+freshness state remains open.
 
 The active [frontend re-foundation plan](./plans/frontend-refoundation.md)
 moves code, provider, request, and stream ownership to each route. Its

@@ -204,6 +204,13 @@ Pattern A vs B is the central architectural call here — see
   provider round parsing, and provider-ID ordering. Missing event membership
   still recovers through a complete targeted parent replacement. Existing tabs
   need one reload. See [the rollout record](./deploy/INFRA-NOTES.md#9-found-footy-public-presentation-consumer-rollout--2026-09-18).
+- **Found Footy route-owned connectivity landed in source (2026-09-18)**:
+  selected dates and video playback no longer gate or churn SSE, and date
+  navigation filters the retained backend fixture window without refetching.
+  Hidden/page-cache suspension still closes the stream; coalesced wake/network
+  recovery and the silent-stream watchdog replace it and take one snapshot.
+  btop's separate full-frame recovery contract is unchanged. Deployment is
+  pending.
 - **Control feedback deployed (2026-09-13)**: frontend `3767bf9` snaps
   control state changes; the independent GitHub animation is unchanged. The API
   was not redeployed. Exact image, public checks, and rollback are in
