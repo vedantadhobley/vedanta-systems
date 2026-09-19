@@ -336,3 +336,43 @@ Rollback images:
 If rollback is authorized, retag both exact images as their production tags,
 recreate only `api` and `frontend` with `--no-deps --no-build`, reload existing
 tabs, and repeat public health, fixture-shape, search, SSE, and asset checks.
+
+## 10. Found Footy route-owned connectivity rollout — 2026-09-18
+
+Deployed frontend `46b8e4c69428dbb48e6d6aa3f8e3a59c6adfc154` at
+2026-09-19 01:22 UTC (September 18 EDT). Found Footy's SSE connection is now
+owned by the mounted route rather than selected date or video state. Date
+navigation filters the retained fixture window without refetching; hidden or
+page-cache-suspended documents close the stream, and wake, network recovery,
+or a silent-stream watchdog replaces it and reconciles through one snapshot.
+
+- Frontend image:
+  `sha256:ed51f396a0c9da1417da30646d59de3753e38eaa9b2692404f887397e7fa16c3`.
+- Tags: `vedanta-systems-prod-frontend` and
+  `vedanta-systems-frontend:46b8e4c`; the revision label matches the source
+  commit above.
+- Public assets: `index-B-33WIdp.js` and unchanged `index-BAlnLF7q.css`.
+- The API remained on image
+  `sha256:b4597f937d06775305d8b76084cef11ff012ef54f3a9e6795107578d38c84d28`.
+
+Before deployment, TypeScript, 36 active Found Footy tests, scroll regressions,
+22 btop tests, focused lint, the production image build, and deterministic
+desktop-Chromium/mobile-WebKit lifecycle acceptance passed. The optional
+external-NATS Found Footy test remained skipped because `NATS_TEST_URL` was not
+set.
+
+Only `frontend` was recreated with `--no-deps --no-build`. nginx validation,
+public home and Found Footy routes, portal and Found Footy health, and public
+SSE `connected` plus healthy upstream state passed. Both unchanged btop feeds
+remained online and synchronized. The same browser lifecycle suite then passed
+against the deployed public bundle and real production SSE endpoint. The
+frontend has zero restarts and no OOM flag. The API identity and start time did
+not change; Found Footy, NATS, btop relays, databases, ingress, and application
+data were untouched. No backend migration, remote-node action, or upstream push
+occurred. Existing tabs need one reload to obtain the new JavaScript.
+
+Rollback image: `vedanta-systems-frontend:pre-route-owned-stream-20260918`,
+`sha256:ac4c5471190062b625c37cc61760e4dd344002b68ebf4f1bce292cadeacda1a4`.
+If rollback is authorized, retag that exact image as
+`vedanta-systems-prod-frontend`, recreate only `frontend` with `--no-deps
+--no-build`, and repeat public health, SSE, asset, and browser lifecycle checks.

@@ -22,3 +22,9 @@ docker compose -f docker-compose.found-footy-browser-test.yml run --rm --no-deps
 The runner creates no frontend, API, broker, or persistent state. It uses the
 same browser image as the existing btop acceptance suite; the two products keep
 separate stream and recovery contracts.
+
+The 2026-09-18 production rollout ran the same suite against the public
+`46b8e4c` bundle and real production SSE endpoint, while retaining the
+deterministic intercepted fixture window. Desktop Chromium and mobile-sized
+WebKit both passed. See the
+[deployment record](../../deploy/INFRA-NOTES.md#10-found-footy-route-owned-connectivity-rollout--2026-09-18).
