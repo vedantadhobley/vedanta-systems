@@ -440,7 +440,8 @@ preview edge remains in `docs/found-footy-timezone.md`:
 
 - [x] Consolidate OG cards into the typed BFF and cover retained-event
   metadata, available-versus-terminal video tags, null score context, and
-  temporary upstream failure. Production deployment remains pending.
+  temporary upstream failure. Deployed in the coordinated API-first rollout
+  on 2026-09-27.
 - Replace the global production CORS policy with route-specific behavior.
 - Add upstream request deadlines, SQL statement timeouts, consistent health
   semantics, and generic public error bodies.

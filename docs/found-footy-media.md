@@ -149,9 +149,9 @@ football meaning. It omits `og:video` for removed or unknown media while
 retaining event-specific page metadata. nginx routes crawlers to that renderer;
 dev tests call its API route directly because dev has no nginx.
 
-This consolidation is staged in source as of 2026-09-27, not yet deployed.
-Production still uses the standalone card process described in the earlier
-release record below.
+This consolidation is deployed as of 2026-09-27; see
+[the rollout record](../deploy/INFRA-NOTES.md#12-og-card-consolidation-rollout--2026-09-27).
+The earlier release record below describes the prior standalone-process repair.
 
 Production frontend `6ff32fd` repaired the crawler consumer after the direct
 presentation cutover. Live verification covered an available share, a removed

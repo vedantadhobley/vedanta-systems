@@ -429,3 +429,42 @@ Rollback image: `vedanta-systems-frontend:pre-og-card-fix-20260919`,
 If rollback is authorized, retag that exact image as
 `vedanta-systems-prod-frontend`, recreate only `frontend` with `--no-deps
 --no-build`, and repeat public card, media-range, and health checks.
+
+## 12. OG card consolidation rollout — 2026-09-27
+
+Deployed frontend and API source
+`56aaa8177af96d9c844dceec1a9daec3a8ffd42c` at 17:39–17:40 UTC. The
+standalone `og-server.cjs` process is gone. nginx still detects crawlers, but
+its internal route now sends the original URI to the typed BFF card renderer.
+The renderer shares the retained-event and media-state lookup with GUI shares.
+The direct public `/api/found-footy/og` path, including a trailing slash, is
+blocked by nginx. No Found Footy producer or shared schema changed.
+
+- API image: `sha256:fa2a2625154f1f2c185f0546f48510668a627e49bd31f5fbe71fb2ed3ad42030`;
+  started 17:39:50 UTC, zero restarts.
+- Frontend image: `sha256:0df37f2c72e9e537278707e94de1a3be99828c19a6a8f343a3499a3be70ef776`;
+  started 17:40:35 UTC, zero restarts.
+- Rollback tags preserve the exact preceding images:
+  `vedanta-systems-api:pre-og-consolidation-20260927` and
+  `vedanta-systems-frontend:pre-og-consolidation-20260927`.
+
+Before deployment, TypeScript, 40 focused tests (one optional external-NATS
+test skipped), changed-source lint, both production image builds,
+`git diff --check`, and nginx syntax passed. Only `api` then `frontend` were
+recreated with `--no-deps --no-build`. Found Footy, NATS, btop relays,
+databases, ingress, and persistent data were untouched. Nothing was pushed.
+
+After deployment, normal browser navigation returned the SPA; the current
+share returned an event-specific card with `og:video` and Twitter player tags;
+a historical removed share retained its event title without video tags. A
+two-byte media request returned `206 video/mp4`. Portal and Found Footy health
+passed, SSE emitted `connected` plus healthy upstream state, and both btop
+feeds were online and synchronized. The API and frontend containers remained
+running with zero restarts. Social clients may cache earlier previews for
+previously shared URLs.
+
+If rollback is authorized, retag both preserved images as
+`vedanta-systems-prod-api:latest` and
+`vedanta-systems-prod-frontend:latest`, recreate only `api` then `frontend`
+with `--no-deps --no-build`, and repeat the public card, media-range, SSE, and
+health checks.

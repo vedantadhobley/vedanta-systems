@@ -4,9 +4,8 @@ How a request reaches the right place in vedanta-systems, and how the
 containers wire together. Reflects post-Caddy-migration reality
 (2026-05). Replaces the pre-Caddy `CONTAINER-ARCHITECTURE.md`.
 
-The OG card path below is staged in source but not deployed as of 2026-09-27.
-Production still runs the separate `og-server.cjs` process until the API and
-frontend images are switched together, API first.
+The OG card path below is deployed as of 2026-09-27. The standalone card
+process is removed; see [the rollout record](../deploy/INFRA-NOTES.md#12-og-card-consolidation-rollout--2026-09-27).
 
 For naming + cross-project conventions across the workspace, see
 `~/workspace/proxy/CONVENTIONS.md`.

@@ -151,11 +151,12 @@ Pattern A vs B is the central architectural call here — see
 
 ## Active state
 
-- **OG card consolidation staged, not deployed (2026-09-27)**: source routes
-  crawlers from nginx to the typed BFF card renderer and removes the separate
-  Node process. Production still runs the prior `og-server.cjs` image until the
-  API and frontend images are deployed together, API first. The candidate
-  images, focused tests, and nginx syntax check pass.
+- **OG card consolidation deployed (2026-09-27)**: nginx routes crawlers to
+  the typed BFF card renderer, which shares retained-event lookup with GUI
+  links. The separate Node process is removed. API then frontend were
+  recreated from `56aaa81`; public available and historical share cards,
+  video range, normal browser routing, SSE, and btop health passed. See
+  [the rollout record](./deploy/INFRA-NOTES.md#12-og-card-consolidation-rollout--2026-09-27).
 - **Audit containment and btop transport active**: contain the credential,
   development-container, public HTTP, refresh-path, restart-storm, and memory
   risks before another public deployment. This repo then owns the btop BFF and
