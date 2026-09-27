@@ -198,6 +198,21 @@ historical context and unavailable message without mounting a retrying player.
 The same rule applies to `unknown`, with **video not found** as the terminal
 copy. Neither state exposes download, unmute, autoplay recovery, or Retry.
 
+## Updated-clip visual preview (dev only)
+
+The existing dev Found Footy page accepts `?previewClipUpdate=1`. It opens the
+real player on one public clip and displays a compact, dismissible updated-clip
+tab at the video's upper-right edge. **Switch** loads another public clip of
+the same event; dismissing the tab leaves playback untouched. The preview
+suppresses Share and Download because its samples come from production while
+the development Found Footy API is unavailable. Reload to replay the preview.
+
+This is a visual and interaction study, not live replacement detection. It
+does not subscribe to clip changes, modify Found Footy, or ship in the
+production UI. The two sample shares may expire. Only promote a final design
+after physical-phone review and a genuine clip-version signal that
+distinguishes media replacement from other `event.update` messages.
+
 Stale play promises must not overwrite a newer state. Seeking, a deliberate
 pause, a hidden document, and an ended video are never false-playing evidence.
 

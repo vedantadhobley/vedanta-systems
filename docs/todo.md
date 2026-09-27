@@ -89,6 +89,15 @@ visual redesign.
   The app-wide `touch-action: pan-y` restriction is removed and the watchdog
   stops as soon as native controls appear. Confirm on-device that the complete
   drag, precision adjustment, and release gesture now remains browser-owned.
+- [ ] Review the dev-only updated-clip tab on a physical phone. It previews
+  an explicit, dismissible switch without interrupting the current clip.
+  Before production, identify a real media-version change rather than treating
+  every `event.update` as replacement; preserve the opened playback and
+  share-link contract. The visual preview is documented in
+  [the media playback guide](./found-footy-media.md#updated-clip-visual-preview-dev-only).
+- [ ] Define phone-rotation/fullscreen behavior for the Found Footy player,
+  then verify Safari and Chrome on a physical iPhone before adding it to the
+  shared media/dialog primitive. Do not infer input from viewport size.
 - [x] Remove the page-level iOS `pagehide` mutation that pauses every video and
   clears its `src` behind React. Mounted media now follows the browser's page
   lifecycle; React cleanup releases it only when the modal unmounts.
@@ -125,11 +134,11 @@ visual redesign.
   restore both states.
 - [x] Update crawler metadata to omit `og:video` when a known share is removed
   or unknown while keeping the historical fixture/event page card. The
-  production-only formatter consumes the same direct producer presentation
+  typed BFF formatter consumes the same direct producer presentation
   contract as the browser; focused tests reject a return to legacy underscore
   fields and prevent unknown score context from falling back to the final score.
-  Repair `6ff32fd` is deployed and verified through the public crawler and
-  media routes.
+  Repair `6ff32fd` and consolidation `56aaa81` are deployed and verified
+  through the public crawler and media routes.
 
 ---
 

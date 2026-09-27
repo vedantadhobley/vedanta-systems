@@ -100,6 +100,7 @@ interface VideoInfo {
   subtitle: string
   eventId: string
   mediaState?: SharedMediaState
+  availableReplacement?: { url: string; shareId: string }
 }
 
 // URL params for deep linking
@@ -238,6 +239,15 @@ export function FoundFootyBrowser({
   // Memoize close handler to prevent VideoModal re-renders
   const closeVideoModal = useCallback(() => {
     setVideoModal(null)
+  }, [])
+
+  const watchUpdatedClip = useCallback(() => {
+    setVideoModal(current => current?.availableReplacement ? {
+      ...current,
+      url: current.availableReplacement.url,
+      shareId: current.availableReplacement.shareId,
+      availableReplacement: undefined,
+    } : current)
   }, [])
   
   // Video playback and live data have independent lifecycles.
@@ -395,6 +405,25 @@ export function FoundFootyBrowser({
     setExpandedEvent(null)
     setVideoModal(null)
   }, [hasSharedVideoRoute])
+
+  // Visual-only workbench on the existing dev page. These are two public clips
+  // of the same event; no live replacement detection or backend change is implied.
+  const previewUpdatedClip = import.meta.env.DEV &&
+    new URLSearchParams(window.location.search).get('previewClipUpdate') === '1'
+  useEffect(() => {
+    if (!previewUpdatedClip) return
+    setVideoModal({
+      url: 'https://vedanta.systems/api/found-footy/video/s_485b6fbff747',
+      shareId: 's_485b6fbff747',
+      title: 'Joao Felix (Pedro Neto) — Norway 0 - (1) Portugal',
+      subtitle: "17' Goal - Joao Felix (Pedro Neto)",
+      eventId: '03457654-2840-496a-8547-94b21049d771',
+      availableReplacement: {
+        url: 'https://vedanta.systems/api/found-footy/video/s_38e9f9e0d9ab',
+        shareId: 's_38e9f9e0d9ab',
+      },
+    })
+  }, [previewUpdatedClip])
   
   // During date change, show old fixtures to prevent layout collapse
   // Once new data arrives (isChangingDate becomes false), show new fixtures
@@ -753,6 +782,9 @@ export function FoundFootyBrowser({
           subtitle={videoModal.subtitle}
           eventId={videoModal.eventId}
           mediaState={videoModal.mediaState || 'available'}
+          replacementKey={videoModal.availableReplacement?.shareId}
+          onWatchReplacement={watchUpdatedClip}
+          previewOnly={previewUpdatedClip}
           onClose={closeVideoModal} 
         />
       )}
@@ -1266,6 +1298,9 @@ interface VideoModalProps {
   subtitle: string
   eventId: string
   mediaState: SharedMediaState
+  replacementKey?: string
+  onWatchReplacement?: () => void
+  previewOnly?: boolean
   onClose: () => void
 }
 
@@ -1285,12 +1320,16 @@ const MemoizedVideoModal = memo(function VideoModal({
   subtitle,
   eventId,
   mediaState,
+  replacementKey,
+  onWatchReplacement,
+  previewOnly = false,
   onClose,
 }: VideoModalProps) {
   const [copied, setCopied] = useState(false)
   const [isMuted, setIsMuted] = useState(true) // Always start muted — never takes audio focus, never appears on lockscreen
   const [playbackStatus, setPlaybackStatus] = useState<PlaybackStatus>('initializing')
   const [controlsEnabled, setControlsEnabled] = useState(false)
+  const [dismissedReplacement, setDismissedReplacement] = useState(false)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const mountedAtRef = useRef(performance.now())
   const lastCurrentTimeRef = useRef(0)
@@ -1300,6 +1339,8 @@ const MemoizedVideoModal = memo(function VideoModal({
   const bufferingRef = useRef(false)
   const seekInProgressRef = useRef(false)
   const playAttemptIDRef = useRef(0)
+
+  useEffect(() => setDismissedReplacement(false), [replacementKey])
 
   const invalidatePlaybackAttempts = useCallback(() => {
     playAttemptIDRef.current++
@@ -1559,7 +1600,7 @@ const MemoizedVideoModal = memo(function VideoModal({
       onClick={onClose}
     >
       <div 
-        className="relative w-full max-w-4xl mx-4"
+        className={cn('relative w-full max-w-4xl mx-4', previewOnly && 'bg-black')}
         onClick={e => e.stopPropagation()}
       >
         {/* Title/subtitle and buttons row */}
@@ -1584,7 +1625,7 @@ const MemoizedVideoModal = memo(function VideoModal({
           {/* Action buttons - right side */}
           <div className="flex items-center gap-2 flex-shrink-0">
             {/* Share button */}
-          <button
+          {!previewOnly && <button
             onClick={handleShare}
             onTouchStart={() => {}} // Required for iOS :active to work
             className={copied ? "p-1 text-lavender" : "nav-btn p-1"}
@@ -1598,9 +1639,9 @@ const MemoizedVideoModal = memo(function VideoModal({
                 <RiShareBoxFill className="icon-fill w-5 h-5" />
               </>
             )}
-          </button>
+          </button>}
           {/* Download is meaningful only when the media resource exists. */}
-          {mediaState === 'available' && (
+          {!previewOnly && mediaState === 'available' && (
             <button
               onClick={handleDownload}
               onTouchStart={() => {}} // Required for iOS :active to work
@@ -1707,6 +1748,27 @@ const MemoizedVideoModal = memo(function VideoModal({
                 setPlaybackStatus('media-error')
               }}
             />
+            {replacementKey && !dismissedReplacement && onWatchReplacement && (
+              <div className="absolute top-2 right-2 z-30 flex max-w-[calc(100%-1rem)] items-center border border-corpo-text/70 bg-black/95 font-mono text-xs text-corpo-text" aria-label="Updated clip available">
+                <span className="min-w-0 px-2 text-lavender">updated clip</span>
+                <button
+                  type="button"
+                  onClick={onWatchReplacement}
+                  className="h-11 shrink-0 border-l border-corpo-text/50 px-2 text-lavender hover:bg-lavender/10 active:bg-lavender/20 focus-visible:outline focus-visible:outline-1 focus-visible:outline-lavender"
+                  aria-label="Watch updated clip"
+                >
+                  switch
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDismissedReplacement(true)}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center border-l border-corpo-text/50 text-corpo-text/60 hover:text-corpo-text active:text-lavender focus-visible:outline focus-visible:outline-1 focus-visible:outline-lavender"
+                  aria-label="Dismiss updated clip notice"
+                >
+                  <RiCloseLine className="h-4 w-4" />
+                </button>
+              </div>
+            )}
             {(playbackStatus === 'autoplay-blocked' || playbackStatus === 'false-playing' || playbackStatus === 'media-error') && (
               <button
                 onClick={handlePlayRecovery}
@@ -1739,8 +1801,11 @@ const MemoizedVideoModal = memo(function VideoModal({
 // Custom comparison - only re-render if url/title/subtitle/eventId change (ignore onClose function reference)
 }, (prevProps, nextProps) => {
   return prevProps.url === nextProps.url &&
+         prevProps.shareId === nextProps.shareId &&
          prevProps.title === nextProps.title &&
          prevProps.subtitle === nextProps.subtitle &&
          prevProps.eventId === nextProps.eventId &&
-         prevProps.mediaState === nextProps.mediaState
+         prevProps.mediaState === nextProps.mediaState &&
+         prevProps.replacementKey === nextProps.replacementKey &&
+         prevProps.previewOnly === nextProps.previewOnly
 })
