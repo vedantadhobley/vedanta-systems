@@ -10,6 +10,7 @@ import { createFootyDiagnostics, type FootyDiagnostic } from '../../lib/found-fo
 import { createFixtureUpdateBatcher, createFoundFootyRouter, foundFootyLiveTopic } from './found-footy'
 import { createEventUpdateForwarder, type BridgeMessage } from './found-footy-live-bridge'
 import { loadNatsAuthenticator } from '../nats-auth'
+import { parseCardRequest, renderEventCard } from '../og-card'
 
 function listen(server: Server): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -397,6 +398,88 @@ test('retained event route preserves historical context and probes media without
   assert.equal(body.fixture.events[0].presentation.score_after, null)
   assert.equal(body.media.state, 'available')
   assert.equal(garageRequests, 0)
+})
+
+test('crawler card and GUI target share retained lookup; available media advertises a player', async t => {
+  const eventId = '3b414e73-58ef-4e97-9733-41f546bda044'
+  const shareId = 's_5b7b39d48133'
+  const source = { ...goEvent(eventId, 6, 'complete'), videos: [{ ...goEvent().videos[0], width: 720, height: 1280 }] }
+  const paths: string[] = []
+  const base = await startPortal(t, (request, response) => {
+    paths.push(request.url!)
+    response.setHeader('Content-Type', 'application/json')
+    if (request.url === `/api/v1/events?ids=${eventId}`) response.end(JSON.stringify([source]))
+    else if (request.url === '/api/v1/fixtures?ids=6') response.end(JSON.stringify([{ ...goFixture(6), events: [] }]))
+    else if (request.url === `/api/v1/videos/${shareId}`) {
+      response.statusCode = 302; response.setHeader('Location', '/garage/object.mp4'); response.end()
+    } else { response.statusCode = 404; response.end() }
+  })
+  const uri = `/workspace/found-footy?v=${eventId}&s=${shareId}`
+  const card = await fetch(`${base}/og`, { headers: { 'X-Original-URI': uri } })
+  assert.equal(card.status, 200)
+  const html = await card.text()
+  assert.match(html, /Scorer \(pen\.\) — Home \(1\) - 0 Away/)
+  assert.match(html, /property="og:video"/)
+  assert.match(html, /og:video:width" content="720"/)
+  assert.match(html, /og:video:height" content="1280"/)
+  assert.match(html, new RegExp(`v=${eventId}&amp;s=${shareId}`))
+  assert.equal(paths.includes('/garage/object.mp4'), false)
+  const target = await fetch(`${base}/event/${eventId}?share_id=${shareId}`)
+  assert.equal(target.status, 200)
+  assert.equal((await target.json() as { media: { state: string } }).media.state, 'available')
+})
+
+test('removed and ambiguous historical shares retain event metadata without inventing a score or player', async t => {
+  const eventId = '3b414e73-58ef-4e97-9733-41f546bda044'
+  const shareId = 's_5b7b39d48133'
+  const source = { ...goEvent(eventId, 6, 'removed'), presentation: {
+    ...goEvent().presentation, score_before: null, score_after: null,
+  } }
+  const base = await startPortal(t, (request, response) => {
+    response.setHeader('Content-Type', 'application/json')
+    if (request.url === `/api/v1/events?ids=${eventId}`) response.end(JSON.stringify([source]))
+    else if (request.url === '/api/v1/fixtures?ids=6') response.end(JSON.stringify([{ ...goFixture(6, 'finished', 'FT'), events: [] }]))
+    else if (request.url === `/api/v1/videos/${shareId}`) { response.statusCode = 410; response.end() }
+    else { response.statusCode = 404; response.end() }
+  })
+  const card = await fetch(`${base}/og`, { headers: {
+    'X-Original-URI': `/workspace/found-footy?v=${eventId}&s=${shareId}`,
+  } })
+  assert.equal(card.status, 200)
+  const html = await card.text()
+  assert.match(html, /Scorer \(Home\) — Penalty Goal/)
+  assert.doesNotMatch(html, /Home \(2\) - 1 Away/)
+  assert.doesNotMatch(html, /property="og:video"/)
+  assert.match(html, /twitter:card" content="summary_large_image"/)
+})
+
+test('crawler cards are generic for unknown targets, but upstream failure remains retryable', async t => {
+  const eventId = '3b414e73-58ef-4e97-9733-41f546bda044'
+  let fail = false
+  const base = await startPortal(t, (_request, response) => {
+    response.setHeader('Content-Type', 'application/json')
+    if (fail) { response.statusCode = 503; response.end('{}') }
+    else response.end('[]')
+  })
+  const generic = await fetch(`${base}/og`, { headers: { 'X-Original-URI': '/workspace/found-footy' } })
+  assert.match(await generic.text(), /Found Footy \| Vedanta Systems/)
+  const invalid = await fetch(`${base}/og`, { headers: { 'X-Original-URI': '/workspace/found-footy?v=invalid' } })
+  assert.equal(invalid.status, 200)
+  const unknown = await fetch(`${base}/og`, { headers: { 'X-Original-URI': `/workspace/found-footy?v=${eventId}` } })
+  assert.equal(unknown.status, 200)
+  fail = true
+  const unavailable = await fetch(`${base}/og`, { headers: { 'X-Original-URI': `/workspace/found-footy?v=${eventId}` } })
+  assert.equal(unavailable.status, 503)
+  assert.equal(unavailable.headers.get('retry-after'), '30')
+})
+
+test('card rendering escapes producer text and rejects foreign original URIs', () => {
+  const event = { ...goEvent(), player: { id: 10, name: '<script>&"' } }
+  const fixture = { ...portalFixture(), events: [event] }
+  const html = renderEventCard(fixture, event, null, null)
+  assert.match(html, /&lt;script&gt;&amp;&quot;/)
+  assert.doesNotMatch(html, /<script>/)
+  assert.equal(parseCardRequest('//foreign.example/workspace/found-footy').pathname, '/')
 })
 
 test('diagnostics keep bounded storage and report suppressed records', () => {

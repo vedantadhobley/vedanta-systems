@@ -13,23 +13,12 @@ RUN NODE_OPTIONS=--max-old-space-size=1536 npm run build
 
 FROM nginx:alpine
 
-# Node.js for the OG image server. Cloudflared is no longer bundled —
-# it lives in ~/workspace/proxy/ as its own service.
-RUN apk add --no-cache nodejs
-
 # Copy nginx config
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 # Copy built files
 COPY --from=builder /app/dist /app/dist
 
-# Copy OG server
-COPY og-server.cjs /app/og-server.cjs
-
-# Startup: nginx + og-server
-COPY start.sh /start.sh
-RUN chmod +x /start.sh
-
 EXPOSE 3000
 
-CMD ["/start.sh"]
+CMD ["nginx", "-g", "daemon off;"]

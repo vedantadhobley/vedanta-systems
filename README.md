@@ -16,7 +16,7 @@ tailnet-only.
   currently paused during btop transport work and design-language development.
 - **API**: Express, served by `tsx`. Per-project routers under `src/server/routes/`,
   plus a cached, server-authenticated GitHub contribution projection.
-- **Prod ingress**: Cloudflare Tunnel → Caddy → in-container nginx → SPA / API / OG meta server.
+- **Prod ingress**: Cloudflare Tunnel → Caddy → in-container nginx → SPA / API (including OG cards).
 - **Dev ingress**: workspace Caddy → Vite dev server (HMR) → API via Vite's built-in proxy.
 - **System monitoring**: the live legacy path runs duplicate luv btop
   containers and luv-hosted SSH collectors for joi; joi is currently down. The

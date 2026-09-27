@@ -5,8 +5,10 @@ import type {
   Fixture,
   FootyEvent,
   SearchFixture,
+  SharedEventTarget,
   SharedMediaState,
 } from '../../types/found-footy'
+import { parseCardRequest, renderDefaultCard, renderEventCard } from '../og-card'
 import { createFootyDiagnostics } from '../../lib/found-footy-diagnostics'
 import { createEventUpdateForwarder, createFixtureUpdateBatcher, foundFootyLiveTopic, type BridgeMessage } from './found-footy-live-bridge'
 
@@ -180,6 +182,35 @@ export function createFoundFootyRouter(config: FoundFootyConfig): Router {
     throw new Error(`found-footy-api media probe ${shareId} -> ${response.status}`)
   }
 
+  async function resolveRetainedTarget(eventId: string, shareId: string | null): Promise<SharedEventTarget | null> {
+    const events = await goJson<GoEvent[]>(`/api/v1/events?ids=${encodeURIComponent(eventId)}`)
+    const event = events.find(candidate => candidate.id === eventId)
+    if (!event) return null
+
+    const [fixtures, mediaState] = await Promise.all([
+      goJson<GoFixture[]>(`/api/v1/fixtures?ids=${event.fixture_id}`),
+      shareId ? probeMediaState(shareId) : Promise.resolve(null),
+    ])
+    const fixture = fixtures.find(candidate => candidate.id === event.fixture_id)
+    if (!fixture) return null
+
+    const targetedFixture: GoFixture = {
+      ...fixture,
+      events: [
+        ...(fixture.events || []).filter(candidate => candidate.id !== event.id),
+        event,
+      ].sort((a, b) => a.minute - b.minute || (a.extra || 0) - (b.extra || 0)),
+    }
+    return {
+      eventId,
+      date: fixture.kickoff.slice(0, 10),
+      kickoff: fixture.kickoff,
+      found: true,
+      fixture: reshapeFixture(targetedFixture),
+      media: shareId ? { share_id: shareId, state: mediaState! } : null,
+    }
+  }
+
   function reshapeEvent(e: GoEvent): FootyEvent {
     return {
       id: e.id,
@@ -349,6 +380,29 @@ export function createFoundFootyRouter(config: FoundFootyConfig): Router {
 
   // ============ ROUTES ============
 
+  // Internal crawler endpoint. nginx supplies the original public URI; direct
+  // public access is blocked there. Use the same retained lookup as GUI shares.
+  router.get('/og', async (req: Request, res: Response) => {
+    const url = parseCardRequest(req.get('X-Original-URI'))
+    const eventId = url.pathname === '/workspace/found-footy' ? url.searchParams.get('v') : null
+    const shareId = url.searchParams.get('s')
+    if (!eventId || !eventIdPattern.test(eventId) || (shareId && !shareIdPattern.test(shareId))) {
+      res.type('html').send(renderDefaultCard(url.pathname))
+      return
+    }
+    try {
+      const target = await resolveRetainedTarget(eventId, shareId)
+      const event = target?.fixture.events.find(candidate => candidate.id === eventId)
+      const html = target && event
+        ? renderEventCard(target.fixture, event, shareId, target.media?.state || null)
+        : renderDefaultCard(url.pathname)
+      res.type('html').send(html)
+    } catch (error) {
+      console.error('[found-footy] /og:', (error as Error).message)
+      res.set('Retry-After', '30').status(503).type('text').send('Share card temporarily unavailable')
+    }
+  })
+
   // GET /health - is the found-footy read API reachable?
   router.get('/health', async (_req: Request, res: Response) => {
     let up = false
@@ -444,32 +498,9 @@ export function createFoundFootyRouter(config: FoundFootyConfig): Router {
     }
 
     try {
-      const events = await goJson<GoEvent[]>(`/api/v1/events?ids=${encodeURIComponent(eventId)}`)
-      const event = events.find(candidate => candidate.id === eventId)
-      if (!event) return res.status(404).json({ eventId, found: false })
-
-      const [fixtures, mediaState] = await Promise.all([
-        goJson<GoFixture[]>(`/api/v1/fixtures?ids=${event.fixture_id}`),
-        shareId ? probeMediaState(shareId) : Promise.resolve(null),
-      ])
-      const fixture = fixtures.find(candidate => candidate.id === event.fixture_id)
-      if (!fixture) return res.status(404).json({ eventId, found: false })
-
-      const targetedFixture: GoFixture = {
-        ...fixture,
-        events: [
-          ...(fixture.events || []).filter(candidate => candidate.id !== event.id),
-          event,
-        ].sort((a, b) => a.minute - b.minute || (a.extra || 0) - (b.extra || 0)),
-      }
-      res.json({
-        eventId,
-        date: fixture.kickoff.slice(0, 10),
-        kickoff: fixture.kickoff,
-        found: true,
-        fixture: reshapeFixture(targetedFixture),
-        media: shareId ? { share_id: shareId, state: mediaState } : null,
-      })
+      const target = await resolveRetainedTarget(eventId, shareId)
+      if (!target) return res.status(404).json({ eventId, found: false })
+      res.json(target)
     } catch (error) {
       console.error('[found-footy] /event:', (error as Error).message)
       res.status(502).json({ error: 'found-footy api unavailable' })

@@ -438,8 +438,9 @@ preview edge remains in `docs/found-footy-timezone.md`:
 
 ## Deferred runtime cleanup
 
-- Add automated coverage around the production-only OG server's retained-event
-  metadata and available-versus-terminal video tags.
+- [x] Consolidate OG cards into the typed BFF and cover retained-event
+  metadata, available-versus-terminal video tags, null score context, and
+  temporary upstream failure. Production deployment remains pending.
 - Replace the global production CORS policy with route-specific behavior.
 - Add upstream request deadlines, SQL statement timeouts, consistent health
   semantics, and generic public error bodies.

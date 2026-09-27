@@ -1135,3 +1135,22 @@ carryover and when its kickoff date is pinned. Opening or closing a clip causes
 no stream churn, REST read, or page-state handoff. Core NATS and browser SSE
 remain non-replaying, so every actual replacement connection still requires a
 REST snapshot. Route-owned streaming removes work rather than adding it.
+
+## 2026-09-27 — render share cards in the typed BFF
+
+The standalone CommonJS OG process duplicated the Found Footy retained-event
+lookup and could drift from the TypeScript presentation contract. The
+production card repair proved that failure mode. Consolidate card rendering
+into the existing Express API: GUI shares and crawler cards resolve the same
+retained fixture, event, and media state. The renderer uses producer-owned
+presentation fields, never invents a score when context is null, and advertises
+`og:video` only for an available share. Unknown events receive a generic card;
+temporary upstream errors return a retryable failure instead of a cacheable
+generic card.
+
+Keep nginx's crawler detection and public route. Its internal named location
+forwards the original URI to the BFF, while the direct public card endpoint is
+blocked. Remove the separate Node process from the frontend image. Deploy the
+API and frontend images together, API first, because nginx's new target does
+not exist in the previously deployed API image. This change does not alter
+browser routing, video byte streaming, or Found Footy's producer contract.

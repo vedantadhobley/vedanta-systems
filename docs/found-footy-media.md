@@ -141,11 +141,17 @@ response when the event context exists. Event absence remains a BFF `404`, and
 upstream failure remains `502`. This preserves valid historical context even
 when a supplied share ID is unknown. A future share-only canonical URL would
 require a Found Footy-owned share-to-event lookup, but that is not required for
-the current `v` plus `s` contract. The OG server uses the same direct producer
-presentation fields as React: event `id`, `kind`, `presentation`, clock fields,
-and explicit video `share_id`. It does not recreate legacy underscore fields or
+the current `v` plus `s` contract. The typed Express card renderer shares the
+retained-target lookup used by GUI links and consumes the direct producer
+presentation fields: event `id`, `kind`, `presentation`, clock fields, and
+explicit video `share_id`. It does not recreate legacy underscore fields or
 football meaning. It omits `og:video` for removed or unknown media while
-retaining event-specific page metadata.
+retaining event-specific page metadata. nginx routes crawlers to that renderer;
+dev tests call its API route directly because dev has no nginx.
+
+This consolidation is staged in source as of 2026-09-27, not yet deployed.
+Production still uses the standalone card process described in the earlier
+release record below.
 
 Production frontend `6ff32fd` repaired the crawler consumer after the direct
 presentation cutover. Live verification covered an available share, a removed

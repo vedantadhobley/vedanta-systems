@@ -58,7 +58,7 @@ The proxy stack itself lives in `~/workspace/proxy/`; its
 - **In-container nginx** (`nginx.conf`, prod only): the *internal*
   reverse proxy inside `vedanta-systems-prod`. Caddy fronts the outside
   of this container on `:3000`; nginx routes inside it between static
-  files, the OG server (`og-server.cjs`, social link unfurls for
+  files, the API's typed OG card renderer (social link unfurls for
   crawlers via `error_page 418`), the API (`/api/*` →
   `vedanta-systems-prod-api:3001`), and btop SSE. Handles cache
   headers, 404s on internal-only webhook paths
@@ -110,7 +110,7 @@ Pattern A vs B is the central architectural call here — see
 - @docs/found-footy-live-data.md — FF-077 NATS/SSE/REST contract, targeted updates, recovery, live intent, and carryover behavior
 - @src/components/UI-PATTERNS.md — current production interaction and video behavior; migration evidence, not the new component API
 - @deploy/INFRA-NOTES.md — Caddy + Cloudflared bring-up reference for this repo's slice
-- @docs/architecture.md — request paths (prod via Caddy → in-container nginx → SPA / api / og-server; dev via Caddy → Vite proxy → api), network model, btop's network_mode:host exception
+- @docs/architecture.md — request paths (prod via Caddy → in-container nginx → SPA / API, including cards; dev via Caddy → Vite proxy → API), network model, btop's network_mode:host exception
 - @docs/btop.md — btop integration deep dive (AMD APU patches, custom theme, SSE protocol, known iGPU Vulkan 0% issue)
 - @docs/ports.md — host-port allocation (btop only; HTTP services go through Caddy)
 - @docs/found-footy-timezone.md — fixture-visibility rule × timezone-toggle interaction (load-bearing for found-footy-browser.tsx)
@@ -147,10 +147,15 @@ Pattern A vs B is the central architectural call here — see
   BFF transport and browser integration belong here. The retired embedded
   source is archived; do not restore it as a build input. Recovery is documented
   in [the production record](./docs/btop-production.md#retired-source-archive--2026-09-11).
-- **Anything social-link related** (OG cards, Twitter cards, embed unfurls). Served by `og-server.cjs` via nginx's crawler routing (`error_page 418`). Production-only (dev doesn't run nginx).
+- **Anything social-link related** (OG cards, Twitter cards, embed unfurls). nginx routes crawlers through `error_page 418` to the Express card renderer in `src/server/og-card.ts`. Dev does not run nginx; test the API route directly there.
 
 ## Active state
 
+- **OG card consolidation staged, not deployed (2026-09-27)**: source routes
+  crawlers from nginx to the typed BFF card renderer and removes the separate
+  Node process. Production still runs the prior `og-server.cjs` image until the
+  API and frontend images are deployed together, API first. The candidate
+  images, focused tests, and nginx syntax check pass.
 - **Audit containment and btop transport active**: contain the credential,
   development-container, public HTTP, refresh-path, restart-storm, and memory
   risks before another public deployment. This repo then owns the btop BFF and

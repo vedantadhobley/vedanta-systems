@@ -4,6 +4,10 @@ How a request reaches the right place in vedanta-systems, and how the
 containers wire together. Reflects post-Caddy-migration reality
 (2026-05). Replaces the pre-Caddy `CONTAINER-ARCHITECTURE.md`.
 
+The OG card path below is staged in source but not deployed as of 2026-09-27.
+Production still runs the separate `og-server.cjs` process until the API and
+frontend images are switched together, API first.
+
 For naming + cross-project conventions across the workspace, see
 `~/workspace/proxy/CONVENTIONS.md`.
 
@@ -22,13 +26,14 @@ browser
         ├─ /api/*                       → vedanta-systems-prod-api:3001 (Express, project-internal network)
         ├─ /api/{found-footy,spin-cycle}/refresh[/...] → return 404
         ├─ /api/btop-{luv,joi}, .../    → return 404 (only /stream + /health exposed; standalone viewer not public)
-        └─ User-Agent matches crawler   → error_page 418 → og-server.cjs on 127.0.0.1:3002 (dynamic OG meta tags)
+        └─ User-Agent matches crawler   → error_page 418 → Express /api/found-footy/og (dynamic OG meta tags)
 ```
 
 In prod, Caddy = outside vs-prod, nginx = inside vs-prod. Different
 jobs, not a duplicated layer. Caddy owns the edge-scheme redirect and baseline
-response headers. nginx owns application paths and marks every proxied API
-request as public before Express handles it.
+response headers. nginx owns application paths and marks public `/api/*`
+requests as public before Express handles them. Its crawler-only internal
+handoff to the card renderer does not carry that marker.
 
 ### Dev — tailnet
 
@@ -180,7 +185,7 @@ only frontend in the workspace.
 | Express + project routers | `src/server/index.ts`, `src/server/routes/<project>.ts` | Per-project routers (found-footy Pattern B; spin-cycle/long-exposure Pattern A) and the NATS-backed btop router in both environments |
 | GitHub contribution BFF | `src/server/routes/github.ts` | Fixed-user GraphQL projection; server-only token; 15-minute cache |
 | Vite dev proxy | `vite.config.ts` | `/api/*` → `vedanta-systems-dev-api:3001` |
-| OG meta server | `og-server.cjs` + `start.sh` | Runs in vs-prod alongside nginx; consumes the direct Found Footy presentation projection, resolves retained targets, and includes video metadata only for available media |
+| OG card renderer | `src/server/og-card.ts` + `src/server/routes/found-footy.ts` | Runs in the existing API container; shares retained-target lookup with GUI links and includes video metadata only for available media. nginx blocks the public `/api/found-footy/og` path and routes crawlers internally. |
 
 For agent-facing context that ties it together, start at `AGENTS.md`
 (this repo) and `~/workspace/proxy/CONVENTIONS.md` (the workspace

@@ -13,8 +13,6 @@ services:
     mem_limit: 256m
     memswap_limit: 256m
     pids_limit: 128
-    environment:
-      - NODE_OPTIONS=--max-old-space-size=128
     volumes:
       - /home/vedanta/photos:/app/dist/photos:ro
     networks:
