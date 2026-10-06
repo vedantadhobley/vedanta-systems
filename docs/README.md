@@ -28,8 +28,8 @@ Use this index to route project work before searching the full docs tree.
 - [Found Footy timezone behavior](./found-footy-timezone.md) — fixture
   visibility and timezone-aware navigation behavior.
 - [Found Footy live data](./found-footy-live-data.md) — targeted NATS/SSE/REST
-  lifecycle, recovery, bounded diagnostics, and deployed FF-085/FF-086
-  verification with remaining natural-event acceptance.
+  lifecycle, calendar selection, snapshot recovery including FF-105, bounded
+  diagnostics, and deployed FF-085/FF-086 verification.
 - [Found Footy media playback](./found-footy-media.md) — delivery path,
   autoplay and buffering states, native-control ownership, iOS scrubbing risks,
   and the physical-device acceptance matrix.

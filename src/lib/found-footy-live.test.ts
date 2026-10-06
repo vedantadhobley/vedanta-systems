@@ -12,7 +12,6 @@ import {
   applyFixtureStatus,
   applyFootyLiveEvent,
   createFootyLiveJournal,
-  dateIntentForSelection,
   navigableFootyDates,
   formatFixtureIndicator,
   isFixturesResponse,
@@ -23,7 +22,6 @@ import {
   recoverFootyParent,
   replaceEvent,
   replaceFixturesById,
-  resolveRecoveryDate,
   shouldConnectFootyStream,
 } from './found-footy-live'
 import { formatEventSubtitle, formatEventTitle } from './found-footy-display'
@@ -233,13 +231,6 @@ function sourceWithEvent(): Fixture {
   return source
 }
 
-test('wake recovery follows live intent and preserves pinned intent', () => {
-  assert.equal(resolveRecoveryDate('live', '2026-08-29', '2026-08-30'), '2026-08-30')
-  assert.equal(resolveRecoveryDate('pinned', '2026-08-29', '2026-08-30'), '2026-08-29')
-  assert.equal(dateIntentForSelection('2026-08-30', '2026-08-30'), 'live')
-  assert.equal(dateIntentForSelection('2026-08-29', '2026-08-30'), 'pinned')
-})
-
 test('date navigation omits empty history, always includes today, and exposes one fixture-bearing future day', () => {
   assert.deepEqual(
     navigableFootyDates(
@@ -251,7 +242,13 @@ test('date navigation omits empty history, always includes today, and exposes on
   assert.deepEqual(navigableFootyDates([], '2026-08-30'), ['2026-08-30'])
 })
 
-test('route visibility owns the Found Footy stream independently of date intent', () => {
+test('midnight refreshes the date index without inventing empty historical days', () => {
+  const dates = ['2026-08-29', '2026-08-31', '2026-09-02']
+  assert.deepEqual(navigableFootyDates(dates, '2026-08-30'), ['2026-08-31', '2026-08-30', '2026-08-29'])
+  assert.deepEqual(navigableFootyDates(dates, '2026-08-31'), ['2026-09-02', '2026-08-31', '2026-08-29'])
+})
+
+test('route visibility owns the Found Footy stream independently of date selection', () => {
   assert.equal(shouldConnectFootyStream('visible', false), true)
   assert.equal(shouldConnectFootyStream('hidden', false), false)
   assert.equal(shouldConnectFootyStream('visible', true), false)

@@ -181,7 +181,7 @@ recency timestamp.
 ## Snapshot and recovery
 
 The Found Footy route owns one browser SSE connection while the document is
-visible. Selected date, live-versus-pinned intent, search, and video playback
+visible. Selected date, search, and video playback
 do not open, close, or replace it. Route exit, `visibilitychange` to hidden,
 and `pagehide` close it. A visible stream with no message for 75 seconds is
 treated as stalled; the BFF heartbeat interval is 30 seconds.
@@ -193,7 +193,7 @@ The browser takes one complete `GET /api/found-footy/fixtures` snapshot on:
 - BFF-to-NATS connect or reconnect;
 - the replacement connection after `visibilitychange`, `pageshow`, or browser
   `online` recovery;
-- active-timezone midnight; and
+- active-timezone midnight while the document is visible; and
 - timezone-mode change.
 
 Visibility, page-cache, and network recovery signals are coalesced before they
@@ -203,6 +203,9 @@ video does not weaken live-data correctness and requires no later recovery.
 Changing dates filters the retained complete fixture window and performs no
 network request.
 
+Midnight and wake update the active-timezone current day independently of the
+selected calendar date. See [calendar selection](#selected-date-and-current-day).
+
 Requests have an abort controller and generation. Only the newest snapshot may
 commit. A shared journal retains the latest 200 live messages. Snapshot,
 parent, and retained-target reads replay later messages before committing, so
@@ -210,6 +213,24 @@ an older REST response cannot overwrite newer stream state. If the required
 history has overflowed, the response cannot commit; request fresh recovery.
 A failed refresh retains the last valid fixture collection. A NATS disconnect
 also invalidates in-flight bridge reads; reconnect forces a new REST snapshot.
+
+### FF-105 — failed snapshot recovery remains open
+
+Wake initiates a snapshot; it does not yet guarantee eventual catch-up after a
+failed read. Found Footy's October 3 isolated Chromium and WebKit reproduction
+used deployed consumer assets: an initial snapshot succeeded, SSE reconnected,
+the recovery snapshot returned HTTP 502, and healthy heartbeats continued
+without a snapshot retry. Reload acquired the new minute. This establishes the
+failure path, not the cause of the user's original stale tab.
+
+The browser retains last-good data on failure, but loses the pending recovery
+obligation. Heartbeats keep the transport watchdog satisfied; targeted match
+updates cannot prove the complete missed window was recovered. Fix this here
+with cancellable, backoff-bounded snapshot retries, coalesced recovery work,
+and success-only completion. Preserve generation/abort guards and stop work on
+route exit or suspension. No producer, NATS contract, or football-domain logic
+change is needed. This is separate from the selected-date correction; see
+[the correctness work list](./todo.md#now--found-footy-presentation-and-media-correctness).
 
 While a shared target remains in the URL, recovery also reacquires its targeted
 fixture, event, and media state. Snapshot replacement cannot discard that
@@ -318,37 +339,51 @@ this independent check did not audit database mutation history.
 Existing browser tabs must load the new bundle. Keep FF-085/FF-086 validating
 until the natural event acceptance passes.
 
-## Live and pinned date intent
+## Selected date and current day
 
-The provider stores `dateIntent` separately from `currentDate`:
+The provider stores `currentDate` (the selected calendar date) separately from
+reactive `today`. There is no live/pinned mode or automatic-follow flag.
+Midnight and wake recovery update the current-day value, date index, and
+today marker without changing the selected date or resetting disclosure state.
+The selected day becomes historical when midnight passes; its check becomes
+the arrow toward today. A selected future day that becomes today gains the
+check without navigation or an unrelated SSE message.
 
-- route entry and **Today** use `live`;
-- selecting today, including with a date arrow, uses `live`;
-- selecting any other date uses `pinned`.
+Opening the ordinary route afresh or reloading it selects the actual current
+day. Explicit historical `d` and shared `v` routes retain their requested
+context. Only deliberate date navigation, route restoration, or shared-target
+resolution changes the selected date. Today still includes playing carryover;
+an older selected kickoff date continues receiving live updates through the
+same route-owned stream.
 
-Recovery recomputes the active-timezone day only in live mode. A phone that
-sleeps across midnight therefore advances to the new day; a deliberately
-pinned historical view stays pinned but still revalidates.
+A shared target's programmatic timezone-local date selection preserves `v`
+and `s`; only a user date action or restored clean history entry releases it.
+Historical entries use `d=YYYY-MM-DD`, while the canonical today route omits
+`d`. The route applies its default date once per navigation entry, rather than
+reapplying it every time today changes. Local clip URL reflection remains an
+overlay operation, not route navigation.
 
-The live view renders every playing fixture in the API window, including a
-match that kicked off on the previous day. Non-playing fixtures remain scoped
-to the selected timezone-local kickoff date. Pinned views scope every fixture
-to their selected date. The same route-owned stream continues patching the
-complete fixture window while a historical date is selected.
+Wake recovery must continue taking an authoritative snapshot. The BFF writes
+its `connected` marker immediately after registering the new stream, before
+waiting for upstream health. The browser requests a snapshot from that marker,
+with a 250-millisecond coalescing delay; it does not wait for the next fixture
+event or heartbeat. The silent-stream watchdog remains a fallback when normal
+browser lifecycle recovery is missed.
 
-A shared target uses pinned date behavior but remains separate route intent.
-Its programmatic timezone-local date selection preserves `v` and `s`; only a
-user date action or restored clean history entry releases the target. Clean
-historical entries use `d=YYYY-MM-DD`, while the canonical today route omits
-`d`. This lets Back restore the target and Forward restore the exact clean date.
+**Release status:** the selected-date correction is in source, not production.
+It supersedes the previous live/pinned automatic-advancement policy. The
+[browser acceptance suite](../tests/found-footy-connectivity/README.md) owns
+midnight, wake, marker, carryover, disclosure, history, and shared-target
+coverage. FF-105 remains separate open work.
 
 ## Remaining re-foundation work
 
-FF-077 fixes the data contract, targeted delivery, request ordering, live
-intent, carryover, and recovery path. The broader frontend re-foundation still
+FF-077 fixes the data contract, targeted delivery, request ordering, carryover,
+and recovery triggers. The broader frontend re-foundation still
 owns:
 
 - exposing freshness separately from transport health in the visible UI;
+- completing failed-snapshot recovery (FF-105);
 - aborting superseded search requests;
 - resolving the next-match-day staging cutoff; and
 - the accessible interaction/component migration.

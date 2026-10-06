@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type {
   Fixture,
-  FootyDateIntent,
   SearchFixture,
   SharedEventTarget,
 } from '@/types/found-footy'
@@ -9,7 +8,6 @@ import { useTimezone } from '@/contexts/timezone-context'
 import {
   applyFootyLiveEvent,
   createFootyLiveJournal,
-  dateIntentForSelection,
   hasEvent,
   isFixturesResponse,
   isFootyLiveEvent,
@@ -17,7 +15,6 @@ import {
   isSharedEventTargetResponse,
   mergeSharedTargetFixture,
   navigableFootyDates,
-  resolveRecoveryDate,
   recoverFootyParent,
   shouldConnectFootyStream,
   type FootyLiveEvent,
@@ -32,7 +29,7 @@ const STREAM_WATCHDOG_MS = 15_000
 
 interface FootyState {
   currentDate: string
-  dateIntent: FootyDateIntent
+  today: string
   availableDates: string[]
   fixtures: Fixture[]
   sharedTarget: SharedEventTarget | null
@@ -69,26 +66,29 @@ const FootyStreamContext = createContext<FootyContextValue | null>(null)
 export function FootyStreamProvider({ children }: { children: ReactNode }) {
   const { getToday, mode, getDateForTimestamp } = useTimezone()
 
-  const [state, setState] = useState<FootyState>(() => ({
-    currentDate: '',
-    dateIntent: 'live',
-    availableDates: [],
-    fixtures: [],
-    sharedTarget: null,
-    sharedTargetStatus: 'idle',
-    isConnected: false,
-    isBackendOnline: false,
-    isLoading: true,
-    isChangingDate: false,
-    error: null,
-    lastUpdate: null,
-    parentRecoveries: [],
-    searchMode: false,
-    searchQuery: '',
-    searchResults: [],
-    isSearching: false,
-    searchTotalFixtures: 0,
-  }))
+  const [state, setState] = useState<FootyState>(() => {
+    const today = getToday()
+    return {
+      currentDate: today,
+      today,
+      availableDates: [],
+      fixtures: [],
+      sharedTarget: null,
+      sharedTargetStatus: 'idle',
+      isConnected: false,
+      isBackendOnline: false,
+      isLoading: true,
+      isChangingDate: false,
+      error: null,
+      lastUpdate: null,
+      parentRecoveries: [],
+      searchMode: false,
+      searchQuery: '',
+      searchResults: [],
+      isSearching: false,
+      searchTotalFixtures: 0,
+    }
+  })
 
   const eventSourceRef = useRef<EventSource | null>(null)
   const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -97,8 +97,6 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
   const streamLastMessageAtRef = useRef<number | null>(null)
   const connectSSERef = useRef<() => void>(() => {})
   const dateTransitionFrameRef = useRef<number | null>(null)
-  const currentDateRef = useRef(state.currentDate)
-  const dateIntentRef = useRef<FootyDateIntent>(state.dateIntent)
   const snapshotAbortRef = useRef<AbortController | null>(null)
   const snapshotGenerationRef = useRef(0)
   const journal = useRef(createFootyLiveJournal()).current
@@ -117,8 +115,10 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
   const targetGenerationRef = useRef(0)
   const targetRequestRef = useRef<{ eventId: string; shareId?: string } | null>(null)
 
-  useEffect(() => { currentDateRef.current = state.currentDate }, [state.currentDate])
-  useEffect(() => { dateIntentRef.current = state.dateIntent }, [state.dateIntent])
+  const refreshToday = useCallback(() => {
+    const today = getToday()
+    setState(current => current.today === today ? current : { ...current, today })
+  }, [getToday])
 
   const fixtureDates = useCallback((fixtures: readonly Fixture[]) => (
     [...new Set(fixtures.map(fixture => getDateForTimestamp(fixture.kickoff)))].sort().reverse()
@@ -362,12 +362,9 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
         throw new Error('shared target needs resynchronization')
       }
       const targetDate = getDateForTimestamp(targetFixture.kickoff)
-      currentDateRef.current = targetDate
-      dateIntentRef.current = 'pinned'
       setState(current => ({
         ...current,
         currentDate: targetDate,
-        dateIntent: 'pinned',
         sharedTarget: { ...body, fixture: targetFixture },
         sharedTargetStatus: 'ready',
         isChangingDate: false,
@@ -396,19 +393,13 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
 
   const reconcile = useCallback(async (reason: string) => {
     const targetRequest = targetRequestRef.current
-    if (!targetRequest) {
-      const recoveredDate = resolveRecoveryDate(dateIntentRef.current, currentDateRef.current, getToday())
-      if (currentDateRef.current !== recoveredDate) {
-        currentDateRef.current = recoveredDate
-        setState(current => ({ ...current, currentDate: recoveredDate }))
-      }
-    }
+    refreshToday()
     console.log(`[FootyStream] Reconciling fixture snapshot (${reason})`)
     await fetchFixtureSnapshot(false)
     if (targetRequestRef.current === targetRequest && targetRequest) {
       await resolveSharedTarget(targetRequest.eventId, targetRequest.shareId, false)
     }
-  }, [fetchFixtureSnapshot, getToday, resolveSharedTarget])
+  }, [fetchFixtureSnapshot, refreshToday, resolveSharedTarget])
   reconcileRef.current = reconcile
 
   const disconnectSSE = useCallback(() => {
@@ -493,42 +484,34 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
     for (const controller of parentRequests.current.values()) controller.abort()
     parentRequests.current.clear()
     clearSharedTarget()
-    const intent = dateIntentForSelection(date, getToday())
-    dateIntentRef.current = intent
-    currentDateRef.current = date
-    setState(current => ({ ...current, currentDate: date, dateIntent: intent, isChangingDate: true, parentRecoveries: [] }))
+    setState(current => ({ ...current, currentDate: date, isChangingDate: true, parentRecoveries: [] }))
     if (dateTransitionFrameRef.current !== null) cancelAnimationFrame(dateTransitionFrameRef.current)
     dateTransitionFrameRef.current = requestAnimationFrame(() => {
       dateTransitionFrameRef.current = null
       setState(current => ({ ...current, isChangingDate: false }))
     })
-  }, [clearSharedTarget, getToday])
+  }, [clearSharedTarget])
 
-  const today = getToday()
   const navigableDates = useMemo(
-    () => navigableFootyDates(state.availableDates, today),
-    [state.availableDates, today],
+    () => navigableFootyDates(state.availableDates, state.today),
+    [state.availableDates, state.today],
   )
 
   const initialSetupDone = useRef(false)
   useEffect(() => {
     if (initialSetupDone.current) return
     initialSetupDone.current = true
-    const initialToday = getToday()
-    currentDateRef.current = initialToday
-    dateIntentRef.current = 'live'
-    setState(current => ({ ...current, currentDate: initialToday, dateIntent: 'live' }))
     requestResync('initial')
-  }, [getToday, requestResync])
+  }, [requestResync])
 
-  // A timezone-mode change preserves explicit pinned intent. A live view
-  // follows the newly calculated day and re-buckets the complete snapshot.
+  // Re-bucket in the new timezone without changing the selected calendar date.
   const previousModeRef = useRef(mode)
   useEffect(() => {
     if (previousModeRef.current === mode) return
     previousModeRef.current = mode
+    refreshToday()
     requestResync('timezone-change')
-  }, [mode, requestResync])
+  }, [mode, refreshToday, requestResync])
 
   useEffect(() => {
     let wakeTimer: ReturnType<typeof setTimeout> | null = null
@@ -539,6 +522,7 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
       wakeTimer = setTimeout(() => {
         wakeTimer = null
         if (!shouldConnectFootyStream(document.visibilityState, streamSuspendedRef.current)) return
+        refreshToday()
         reconnectAttempts.current = 0
         const shouldRestart = forceRestart
         forceRestart = false
@@ -572,7 +556,7 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('pageshow', onPageShow)
       window.removeEventListener('online', onOnline)
     }
-  }, [disconnectSSE, restartSSE])
+  }, [disconnectSSE, refreshToday, restartSSE])
 
   useEffect(() => {
     const watchdog = setInterval(() => {
@@ -587,8 +571,8 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(watchdog)
   }, [restartSSE])
 
-  // Advance a live view at the active timezone's midnight even if the tab
-  // remains foregrounded and no stream event happens at the boundary.
+  // Midnight updates the calendar, not the user's selection. This must also
+  // run for historical/future views without waiting for a match event.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
     const schedule = () => {
@@ -597,7 +581,8 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
         ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
         : new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
       timer = setTimeout(() => {
-        if (dateIntentRef.current === 'live' && document.visibilityState !== 'hidden') {
+        refreshToday()
+        if (document.visibilityState !== 'hidden') {
           requestResync('midnight')
         }
         schedule()
@@ -605,7 +590,7 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
     }
     schedule()
     return () => clearTimeout(timer)
-  }, [mode, requestResync])
+  }, [mode, refreshToday, requestResync])
 
   useEffect(() => () => {
     for (const controller of parentRequests.current.values()) controller.abort()

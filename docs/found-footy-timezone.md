@@ -43,11 +43,23 @@ it and search will not return it.
 
 ### Carryover behavior
 
-The FF-077 consumer stores live versus pinned date intent separately. A live
-view renders every fixture whose backend `presentation_state` is `playing`,
+When the selected date equals reactive `today`, the view renders every fixture
+whose backend `presentation_state` is `playing`,
 even when its timezone-local kickoff date is yesterday. It remains visible and
 receives targeted updates until Found Footy moves it out of the playing group.
-A pinned view remains scoped to its selected date.
+A historical or future view remains scoped to its selected kickoff date.
+
+**Source correction (2026-10-05, not deployed):** midnight or wake must not
+advance the selected calendar date. Update the active timezone's current day
+and navigation marker independently: yesterday gains an arrow toward today;
+a future selection that becomes today gains the check. Keep existing
+disclosures open because no date selection occurred. A fresh ordinary-route
+load selects today; explicit historical and shared-target routes preserve
+their context. Carryover belongs to the actual current-day view, while any
+selected kickoff date continues receiving live updates. See
+[the calendar contract](./found-footy-live-data.md#selected-date-and-current-day).
+The deployed bundle still auto-advances the ordinary today view and can delay
+a future-selected day's promotion until an unrelated render.
 
 ### Why One Future Day?
 
@@ -141,7 +153,7 @@ same mode and uses the same `getDateForTimestamp()` conversion for rendering.
 | File | Role |
 |------|------|
 | `src/contexts/timezone-context.tsx` | `getToday()`, `getDateForTimestamp()`, timezone toggle state |
-| `src/contexts/FootyStreamContext.tsx` | Owns complete snapshots, recovery, live/pinned intent, targeted updates, navigation, and search state |
+| `src/contexts/FootyStreamContext.tsx` | Owns complete snapshots, recovery, selected/current calendar days, targeted updates, navigation, and search state |
 | `src/components/found-footy-browser.tsx` | Applies the search cutoff and renders navigation |
 | `src/lib/found-footy-presentation.ts` | Orders backend-owned presentation groups and recency |
 | `src/lib/found-footy-live.ts` | Applies targeted status, fixture, and event replacements |

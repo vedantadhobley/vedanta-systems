@@ -20,8 +20,6 @@ export interface Player {
 
 export type FixturePresentationState = 'playing' | 'finished' | 'upcoming' | 'deferred'
 export type FixtureDisplay = 'clock' | 'status'
-export type FootyDateIntent = 'live' | 'pinned'
-
 export interface FixtureClock {
   minute: number | null
   extra: number | null

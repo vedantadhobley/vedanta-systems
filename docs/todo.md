@@ -74,6 +74,25 @@ visual redesign.
   take one snapshot. The [Chromium and mobile-WebKit lifecycle checks](../tests/found-footy-connectivity/README.md)
   pass against source/dev and the deployed production bundle. Frontend
   `46b8e4c` is live; the API and btop paths were not changed.
+- [x] Separate the selected calendar date from the active timezone's current
+  day. Midnight and wake must refresh the day, marker, and navigation index
+  without advancing selection or resetting disclosures. A fresh ordinary-route
+  load selects today; historical and shared routes preserve their context.
+  Landed in source, not production. Remove the follow-today mode and resolve
+  route defaults once per navigation. Desktop Chromium and mobile-WebKit
+  acceptance passes for midnight/wake on today, historical, future-selected,
+  and shared-target views, including the check/arrow and carryover. Immediate
+  snapshot recovery and date-independent streaming are preserved. See
+  [the rollover behavior](./found-footy-timezone.md#carryover-behavior).
+- [ ] Fix FF-105: keep a pending recovery obligation after a failed fixture
+  snapshot even when SSE heartbeats stay healthy. Found Footy's October 3
+  Chromium/WebKit reproduction against deployed assets used one HTTP 502 after
+  reconnect; stale data persisted without retry until reload. Add cancellable,
+  backoff-bounded, coalesced snapshot retries; finish recovery only on success.
+  Preserve last-good data and abort/generation protection. Cover failed reads,
+  healthy heartbeats, retries, suspension/unmount, and stale responses. This is
+  consumer-owned and separate from the calendar fix. See
+  [the recovery gap](./found-footy-live-data.md#ff-105--failed-snapshot-recovery-remains-open).
 - [ ] Trace natural clip changes and zero-candidate completion through client
   application before closing FF-085/FF-086. Existing browser tabs must load
   the new bundle; reconnect alone does not update JavaScript. The

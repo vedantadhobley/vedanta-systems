@@ -12,6 +12,23 @@ contract. It verifies in desktop Chromium and mobile-sized WebKit that:
   and one recovery snapshot; and
 - playing carryover remains visible on today and its kickoff date.
 
+The calendar scenarios use the same frontend with a controlled clock, REST
+responses, and stream delivery. Desktop Chromium and mobile-sized WebKit cover:
+
+- local and UTC midnight without an incoming match message;
+- unchanged selected dates and disclosures while the today check/arrow updates;
+- a selected future day gaining the check and playing carryover at midnight;
+- ten-minute sleep across midnight with a suspended clock, one replacement
+  stream, and one snapshot that catches up before any match message;
+- deliberate Today navigation, recent-first carryover removal on finish,
+  Back/Forward, and local video overlay behavior; and
+- ordinary reload versus explicit historical/retained-share reload and recovery.
+
+These are deterministic engine checks, not physical-iPhone acceptance. The
+calendar fix is in source, not production. FF-105 (failed snapshot retry while
+SSE remains healthy) is separate open work in
+[the live-data contract](../../docs/found-footy-live-data.md#ff-105--failed-snapshot-recovery-remains-open).
+
 Build the pinned Playwright image through `tests/btop-browser/build.sh`, keep the
 normal dev frontend/API running, then run:
 

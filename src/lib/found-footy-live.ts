@@ -2,7 +2,6 @@ import type {
   Fixture,
   FixtureStatusProjection,
   FixturesResponse,
-  FootyDateIntent,
   FootyEvent,
   SearchResponse,
   SharedEventTargetResponse,
@@ -89,14 +88,6 @@ export function formatFixtureIndicator(fixture: Fixture): string {
     return `${fixture.clock.minute}${extra}'`
   }
   return fixture.status.short
-}
-
-export function resolveRecoveryDate(intent: FootyDateIntent, currentDate: string, today: string): string {
-  return intent === 'live' ? today : currentDate
-}
-
-export function dateIntentForSelection(selectedDate: string, today: string): FootyDateIntent {
-  return selectedDate === today ? 'live' : 'pinned'
 }
 
 export function navigableFootyDates(availableDates: readonly string[], today: string): string[] {

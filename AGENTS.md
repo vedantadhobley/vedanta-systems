@@ -107,7 +107,7 @@ Pattern A vs B is the central architectural call here — see
 - @docs/plans/frontend-redesign.md — historical shell studies and instrument workbench log; not the active migration plan
 - @docs/frontend-audit.md — dated evidence for lifecycle, input, accessibility, performance, and component-boundary problems
 - @docs/full-project-audit-2026-08-20.md — first whole-project audit across frontend, BFF, security, deployment, dependencies, runtime, and docs
-- @docs/found-footy-live-data.md — FF-077 NATS/SSE/REST contract, targeted updates, recovery, live intent, and carryover behavior
+- @docs/found-footy-live-data.md — NATS/SSE/REST contract, targeted updates, snapshot recovery, calendar selection, and carryover behavior
 - @src/components/UI-PATTERNS.md — current production interaction and video behavior; migration evidence, not the new component API
 - @deploy/INFRA-NOTES.md — Caddy + Cloudflared bring-up reference for this repo's slice
 - @docs/architecture.md — request paths (prod via Caddy → in-container nginx → SPA / API, including cards; dev via Caddy → Vite proxy → API), network model, btop's network_mode:host exception
@@ -151,6 +151,12 @@ Pattern A vs B is the central architectural call here — see
 
 ## Active state
 
+- **Found Footy calendar selection corrected in source (2026-10-05), not
+  deployed**: selected date and reactive today are separate. Midnight/wake
+  refresh the marker and data without advancing selection or resetting
+  disclosures. FF-105 remains open: a failed recovery snapshot is not retried
+  while SSE heartbeats stay healthy. See
+  [calendar and recovery](./docs/found-footy-live-data.md#selected-date-and-current-day).
 - **OG card consolidation deployed (2026-09-27)**: nginx routes crawlers to
   the typed BFF card renderer, which shares retained-event lookup with GUI
   links. The separate Node process is removed. API then frontend were

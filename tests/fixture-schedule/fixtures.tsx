@@ -43,7 +43,7 @@ export function renderFixture(overrides: Partial<Fixture> = {}, search = false, 
       <TimezoneToggle />
       <FoundFootyBrowser
         fixtures={[fixture]}
-        dateIntent="pinned"
+        today="2026-09-15"
         isLoading={false}
         hasSharedVideoRoute={false}
         currentDate="2026-09-16"

@@ -19,7 +19,7 @@ import {
 } from '@/lib/found-footy-route'
 import { FootyStreamProvider, useFootyStream } from '@/contexts/FootyStreamContext'
 import { SpinCycleStreamProvider, useSpinCycleStream } from '@/contexts/SpinCycleStreamContext'
-import { TimezoneProvider, useTimezone } from '@/contexts/timezone-context'
+import { TimezoneProvider } from '@/contexts/timezone-context'
 import './App.css'
 
 // Project GitHub links - maps project paths to their repos
@@ -288,7 +288,7 @@ function FoundFootyRoute() {
 function FoundFootyContent() {
   const { 
     fixtures,
-    dateIntent,
+    today,
     isBackendOnline, 
     isLoading,
     isChangingDate,
@@ -309,8 +309,6 @@ function FoundFootyContent() {
   } = useFootyStream()
   const location = useLocation()
   const navigate = useNavigate()
-  const { getToday } = useTimezone()
-  const today = getToday()
   
   const routeSelection = useMemo(
     () => readFoundFootyRoute(location.search, today, location.key),
@@ -321,6 +319,7 @@ function FoundFootyContent() {
   const eventId = routeTarget?.eventId
   const shareId = routeTarget?.shareId
   const cleanDate = routeSelection.cleanDate
+  const appliedDateEntryRef = useRef<string | null>(null)
 
   useEffect(() => {
     if (eventId) {
@@ -331,10 +330,14 @@ function FoundFootyContent() {
   }, [location.key, eventId, shareId, resolveSharedTarget, clearSharedTarget])
 
   useEffect(() => {
-    const desiredIntent = cleanDate === today ? 'live' : 'pinned'
-    if (eventId || (currentDate === cleanDate && dateIntent === desiredIntent)) return
-    setDate(cleanDate)
-  }, [eventId, cleanDate, currentDate, dateIntent, today, setDate])
+    if (eventId) return
+    const entry = `${location.key}:${location.search}`
+    // Resolve the route's default day once per navigation, not on midnight,
+    // wake, or a data render. A fresh entry/reload still resolves to today.
+    if (appliedDateEntryRef.current === entry) return
+    appliedDateEntryRef.current = entry
+    if (currentDate !== cleanDate) setDate(cleanDate)
+  }, [eventId, location.key, location.search, cleanDate, currentDate, setDate])
 
   const handleSelectDate = useCallback((date: string) => {
     navigate(foundFootyDateUrl(date, today))
@@ -355,7 +358,7 @@ function FoundFootyContent() {
       />
       <FoundFootyBrowser 
         fixtures={fixtures}
-        dateIntent={dateIntent}
+        today={today}
         isLoading={isLoading}
         isChangingDate={isChangingDate}
         initialVideo={initialVideo}

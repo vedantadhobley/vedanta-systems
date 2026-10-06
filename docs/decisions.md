@@ -1154,3 +1154,32 @@ blocked. Remove the separate Node process from the frontend image. Deploy the
 API and frontend images together, API first, because nginx's new target does
 not exist in the previously deployed API image. This change does not alter
 browser routing, video byte streaming, or Found Footy's producer contract.
+
+## 2026-10-05 — preserve the selected day across midnight and wake
+
+**Decision.** Data freshness and calendar selection are separate concerns.
+Refresh the current-day value, today marker, navigation index, and authoritative
+fixture data without changing the user's selected calendar date or resetting
+disclosures. Midnight makes a selected today historical; the check becomes
+the arrow toward the new today. A future selection that becomes today gains
+the check without navigation. A fresh ordinary-route load selects the actual
+current day; explicit historical and shared-target routes retain their context.
+
+Keep playing carryover in the actual current-day view. Keep all selected dates
+live through route-owned SSE. A resumed tab reconnects and takes a snapshot
+from the BFF's immediate connection marker, not from the next match event.
+No backend contract or NATS change is required.
+
+**Status.** Implemented in source, not deployed. This supersedes
+automatic live-date advancement. The deployed bundle still follows today on
+midnight/recovery and can delay a future-selected day's marker/carryover until
+an unrelated render. The [live-data contract](./found-footy-live-data.md#selected-date-and-current-day)
+and [correctness work list](./todo.md#now--found-footy-presentation-and-media-correctness)
+own implementation and boundary acceptance.
+
+Desktop Chromium and mobile-sized WebKit acceptance passes for local/UTC
+midnight without match messages, ten-minute suspension, marker updates,
+disclosure preservation, carryover, historical inline updates, shared-target
+revalidation, reload, local clip opening, and Back/Forward. Type-checking,
+focused consumer tests, and the production asset build pass. Physical-iPhone
+acceptance and failed-snapshot retry (FF-105) remain separate work.

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import { testCalendar } from './calendar.mjs'
 
 const { chromium, webkit } = createRequire('/opt/browser/package.json')('playwright')
 const baseUrl = process.env.FOOTY_BROWSER_URL
@@ -58,8 +59,19 @@ for (const [name, engine, options] of [
   const context = await browser.newContext(options)
   const page = await context.newPage()
   const errors = []
+  const requestFailures = []
+  const consoleErrors = []
   let snapshotRequests = 0
   page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => {
+    if (message.type() === 'error') consoleErrors.push(message.text().slice(0, 500))
+  })
+  page.on('requestfailed', request => requestFailures.push({
+    path: new URL(request.url()).pathname, error: request.failure()?.errorText,
+  }))
+  page.on('response', response => {
+    if (response.status() >= 400) requestFailures.push({ path: new URL(response.url()).pathname, status: response.status() })
+  })
   await page.addInitScript(() => {
     window.__footyStreams = []
     const Native = window.EventSource
@@ -125,13 +137,14 @@ for (const [name, engine, options] of [
     console.error(JSON.stringify({
       name, error: error.message, url: page.url(),
       text: (await page.locator('body').innerText().catch(() => '')).slice(0, 2000),
-      errors, snapshotRequests,
+      errors, requestFailures: requestFailures.slice(0, 20), consoleErrors: consoleErrors.slice(0, 10), snapshotRequests,
       streams: await page.evaluate(() => window.__footyStreams).catch(() => null),
     }))
     throw error
   } finally {
     await browser.close()
   }
+  await testCalendar(engine, name, options, baseUrl)
 }
 
 console.log('FOUND_FOOTY_CONNECTIVITY_ACCEPTANCE_PASS')

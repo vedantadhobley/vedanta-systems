@@ -112,7 +112,7 @@ interface InitialVideoParams {
 
 interface FoundFootyBrowserProps {
   fixtures: Fixture[]
-  dateIntent: 'live' | 'pinned'
+  today: string               // Reactive current day; independent of selection
   isLoading: boolean  // True until the first authoritative fixture snapshot settles
   isChangingDate?: boolean  // True during date navigation (prevents scroll reset)
   initialVideo?: InitialVideoParams | null  // From URL params
@@ -136,7 +136,7 @@ interface FoundFootyBrowserProps {
 
 export function FoundFootyBrowser({ 
   fixtures,
-  dateIntent,
+  today,
   isLoading,
   isChangingDate,
   initialVideo,
@@ -167,7 +167,7 @@ export function FoundFootyBrowser({
     preserveUntilTransitionSettles,
   } = useTransientScrollSpace(isChangingDate)
   
-  const { mode, formatTime, getTimezoneAbbr, getDateForTimestamp, getToday } = useTimezone()
+  const { mode, formatTime, getTimezoneAbbr, getDateForTimestamp } = useTimezone()
   
   // Format date for display (e.g., "Sat, Jan 25") - respects timezone mode
   const formatDateDisplay = useCallback((dateStr: string): string => {
@@ -181,8 +181,7 @@ export function FoundFootyBrowser({
   }, [mode])
   
   // Check if viewing today (timezone-aware)
-  const isToday = currentDate === getToday()
-  const today = getToday()
+  const isToday = currentDate === today
 
   // Timezone-scoped search: filter staging fixtures to only those within viewable date range
   const { filteredSearchResults, filteredSearchCount } = useMemo(() => {
@@ -293,8 +292,8 @@ export function FoundFootyBrowser({
 
   const handleGoToToday = useCallback(() => {
     prepareDateChange()
-    onSelectDate(getToday())
-  }, [getToday, onSelectDate, prepareDateChange])
+    onSelectDate(today)
+  }, [today, onSelectDate, prepareDateChange])
 
   const handlePreviousDate = useCallback(() => {
     if (!olderDate) return
@@ -356,13 +355,13 @@ export function FoundFootyBrowser({
     return `${formatTime(date)} ${getTimezoneAbbr()}`
   }, [formatTime, getTimezoneAbbr])
 
-  // A live view carries every playing fixture across a date boundary. Pinned
-  // views remain scoped to the explicitly selected timezone-local kickoff day.
+  // Only the actual current-day view includes playing carryover. Midnight
+  // changes that relationship without navigating or resetting disclosures.
   const currentFilteredFixtures = useMemo(
     () => orderFixturesForPresentation(allFixtures.filter(fixture => (
-      dateIntent === 'live' && fixture.presentation_state === 'playing'
+      isToday && fixture.presentation_state === 'playing'
     ) || getDateForTimestamp(fixture.kickoff) === currentDate)),
-    [allFixtures, currentDate, dateIntent, getDateForTimestamp],
+    [allFixtures, currentDate, isToday, getDateForTimestamp],
   )
   
   // Keep a ref of the last non-empty fixtures to show during date transitions
@@ -554,9 +553,9 @@ export function FoundFootyBrowser({
                 <RiSearchLine className="icon-line w-4 h-4" />
                 <RiSearchFill className="icon-fill w-4 h-4" />
               </button>
-              <span className="text-corpo-text font-medium">
+              <time dateTime={currentDate} className="text-corpo-text font-medium">
                 {formatDateDisplay(currentDate)}
-              </span>
+              </time>
               {isToday ? (
                 <span className="p-1 text-lavender" aria-label="Currently on today">
                   <RiCheckFill className="w-4 h-4" />
@@ -567,6 +566,7 @@ export function FoundFootyBrowser({
                   onTouchStart={() => {}}
                   className="nav-btn flex items-center p-1"
                   aria-label="Go to today"
+                  title="Go forward to today"
                 >
                   <RiArrowGoForwardLine className="icon-line w-4 h-4" />
                   <RiArrowGoForwardFill className="icon-fill w-4 h-4" />
@@ -577,6 +577,7 @@ export function FoundFootyBrowser({
                   onTouchStart={() => {}}
                   className="nav-btn flex items-center p-1"
                   aria-label="Go to today"
+                  title="Go back to today"
                 >
                   <RiArrowGoBackLine className="icon-line w-4 h-4" />
                   <RiArrowGoBackFill className="icon-fill w-4 h-4" />

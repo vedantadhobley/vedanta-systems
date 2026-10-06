@@ -73,7 +73,7 @@ function SystemsSurface() {
 function FoundFootySurface() {
   const {
     fixtures,
-    dateIntent,
+    today,
     isBackendOnline,
     isLoading,
     isChangingDate,
@@ -111,7 +111,7 @@ function FoundFootySurface() {
       <ProjectStatus githubUrl={GITHUB_URLS['found-footy']} isConnected={isBackendOnline} />
       <FoundFootyBrowser
         fixtures={fixtures}
-        dateIntent={dateIntent}
+        today={today}
         isLoading={isLoading}
         isChangingDate={isChangingDate}
         initialVideo={initialVideo}
