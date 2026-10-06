@@ -1183,3 +1183,33 @@ disclosure preservation, carryover, historical inline updates, shared-target
 revalidation, reload, local clip opening, and Back/Forward. Type-checking,
 focused consumer tests, and the production asset build pass. Physical-iPhone
 acceptance and failed-snapshot retry (FF-105) remain separate work.
+
+## 2026-10-06 — complete snapshot recovery independently of SSE health
+
+**Decision.** A request to recover the Found Footy window remains pending
+until a valid latest-generation REST snapshot succeeds. SSE heartbeats prove
+transport activity, not recovery of missed messages. Health messages, inline
+updates, targeted reads, and shared-target lookups cannot complete recovery.
+
+Keep one in-flight snapshot and one recovery timer in the route-owned provider.
+Coalesce new signals for 250 milliseconds; abort and invalidate superseded
+reads. Failed reads retry after 1, 2, 4, 8, 16, then 30 seconds, capped at
+30 seconds until success. Retain the existing 15-second request deadline,
+last-good fixtures, and concurrent live-message replay. Stop retrying after
+success; do not add steady polling or restart healthy SSE for a REST failure.
+
+Hidden, page-cache, and offline suspension cancel current work but retain the
+obligation. Resume replaces the stream and recovers from its connection marker.
+Route exit cancels timers, aborts requests, and invalidates late responses.
+Shared-target revalidation stays independent and cannot block snapshot retries.
+
+**Status.** Implemented in source, not deployed. Desktop Chromium and
+mobile-sized WebKit checks cover healthy-stream failures, initial failure,
+capped backoff, suspension, timeout, supersession, replay, and route exit.
+Physical-phone and public-production verification remain follow-ups. Deploy
+with the selected-date correction after approval; no BFF, Found Footy, or NATS
+contract change is required. The
+[live-data contract](./found-footy-live-data.md#ff-105--retry-failed-recovery-snapshots)
+owns the policy; the [correctness work list](./todo.md#now--found-footy-presentation-and-media-correctness)
+owns the release gate. This corrects FF-105 without adding football-domain
+knowledge or a shared connection framework.

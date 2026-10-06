@@ -35,7 +35,7 @@ const fixture = (id, date, state, home, events = []) => ({
   away: { id: id * 2 + 1, name: 'Away', score: 0, winner: null },
   penalty: null, last_activity_at: `${date}T21:00:00Z`, events,
 })
-const fixtures = [
+export const fixtures = [
   fixture(1, day, 'playing', 'Late Home', [event(eventId, 1, 's_test')]),
   fixture(2, '2026-10-04', 'playing', 'Older Home'),
   fixture(3, '2026-10-02', 'finished', 'Past Home'),

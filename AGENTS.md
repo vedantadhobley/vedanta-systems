@@ -154,9 +154,15 @@ Pattern A vs B is the central architectural call here — see
 - **Found Footy calendar selection corrected in source (2026-10-05), not
   deployed**: selected date and reactive today are separate. Midnight/wake
   refresh the marker and data without advancing selection or resetting
-  disclosures. FF-105 remains open: a failed recovery snapshot is not retried
-  while SSE heartbeats stay healthy. See
+  disclosures. See
   [calendar and recovery](./docs/found-footy-live-data.md#selected-date-and-current-day).
+- **FF-105 corrected in source (2026-10-06), not deployed**: failed full-window
+  snapshots retain a recovery obligation even while SSE stays healthy. One
+  in-flight read retries with capped backoff until success; hidden/offline
+  suspension cancels work, resume recovers promptly, and route exit disposes it.
+  Chromium/mobile-WebKit checks pass. Deploy with the calendar correction;
+  no backend or schema change is required. See
+  [snapshot retries](./docs/found-footy-live-data.md#ff-105--retry-failed-recovery-snapshots).
 - **OG card consolidation deployed (2026-09-27)**: nginx routes crawlers to
   the typed BFF card renderer, which shares retained-event lookup with GUI
   links. The separate Node process is removed. API then frontend were

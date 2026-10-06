@@ -183,10 +183,10 @@ recency timestamp.
 The Found Footy route owns one browser SSE connection while the document is
 visible. Selected date, search, and video playback
 do not open, close, or replace it. Route exit, `visibilitychange` to hidden,
-and `pagehide` close it. A visible stream with no message for 75 seconds is
-treated as stalled; the BFF heartbeat interval is 30 seconds.
+`pagehide`, and browser offline close it. A visible stream with no message for
+75 seconds is treated as stalled; the BFF heartbeat interval is 30 seconds.
 
-The browser takes one complete `GET /api/found-footy/fixtures` snapshot on:
+The browser requests a complete `GET /api/found-footy/fixtures` snapshot on:
 
 - initial provider setup;
 - every SSE connection marker, including reconnection;
@@ -214,22 +214,41 @@ history has overflowed, the response cannot commit; request fresh recovery.
 A failed refresh retains the last valid fixture collection. A NATS disconnect
 also invalidates in-flight bridge reads; reconnect forces a new REST snapshot.
 
-### FF-105 — failed snapshot recovery remains open
+### FF-105 — retry failed recovery snapshots
 
-Wake initiates a snapshot; it does not yet guarantee eventual catch-up after a
-failed read. Found Footy's October 3 isolated Chromium and WebKit reproduction
-used deployed consumer assets: an initial snapshot succeeded, SSE reconnected,
-the recovery snapshot returned HTTP 502, and healthy heartbeats continued
-without a snapshot retry. Reload acquired the new minute. This establishes the
-failure path, not the cause of the user's original stale tab.
+**Release status:** corrected in source on October 6, not deployed. Found
+Footy's October 3 isolated Chromium and WebKit reproduction used deployed
+consumer assets: an initial snapshot succeeded, SSE reconnected, the recovery
+snapshot returned HTTP 502, and healthy heartbeats continued without a snapshot
+retry. Reload acquired the new minute. This establishes the failure path, not
+the cause of the user's original stale tab.
 
-The browser retains last-good data on failure, but loses the pending recovery
-obligation. Heartbeats keep the transport watchdog satisfied; targeted match
-updates cannot prove the complete missed window was recovered. Fix this here
-with cancellable, backoff-bounded snapshot retries, coalesced recovery work,
-and success-only completion. Preserve generation/abort guards and stop work on
-route exit or suspension. No producer, NATS contract, or football-domain logic
-change is needed. This is separate from the selected-date correction; see
+The browser now retains one pending full-window recovery obligation. Only a
+valid snapshot for the latest recovery generation completes it. Heartbeats,
+health messages, inline updates, targeted reads, and successful shared-target
+lookups cannot complete that obligation.
+
+- Keep the last valid fixture collection while recovery is pending.
+- Allow at most one snapshot request and one scheduled recovery timer.
+- Coalesce new recovery signals for 250 milliseconds. A new signal invalidates
+  and aborts an older in-flight read, or brings a delayed retry forward.
+- After failure, retry after 1, 2, 4, 8, 16, then 30 seconds; retain the
+  30-second cap until success. Each read has a 15-second abort deadline.
+  Invalid response shapes and live-journal overflow also require a retry.
+- Hidden, page-cache, and offline suspension abort the read and cancel the
+  timer without dropping the obligation. Resume replaces SSE; its connection
+  marker requests prompt recovery rather than retaining the old backoff.
+- Route exit cancels work and invalidates late responses. A newer recovery
+  signal also prevents an older response from clearing the pending obligation.
+- Successful recovery stops retries. This is not an ongoing polling loop and
+  does not restart healthy SSE just because REST failed.
+
+The [browser acceptance suite](../tests/found-footy-connectivity/README.md)
+covers healthy-heartbeat failures, initial-load failure, capped backoff,
+suspension, timeouts, stale responses, concurrent message replay, and route
+exit in desktop Chromium and mobile-sized WebKit. Physical-phone acceptance
+remains a separate check. No producer, NATS contract, or football-domain logic
+change is needed. Deployment and public verification remain in
 [the correctness work list](./todo.md#now--found-footy-presentation-and-media-correctness).
 
 While a shared target remains in the URL, recovery also reacquires its targeted
@@ -237,7 +256,8 @@ fixture, event, and media state. Snapshot replacement cannot discard that
 projection. Target requests have their own abort controller and generation, so
 an older share lookup cannot overwrite a newer URL or clean date action. A
 transient revalidation failure keeps the last valid target visible; an
-authoritative target `404` clears it.
+authoritative target `404` clears it. Shared-target revalidation runs
+independently; it cannot delay a full-window snapshot retry.
 
 ## Bounded delivery diagnostics
 
@@ -374,7 +394,8 @@ browser lifecycle recovery is missed.
 It supersedes the previous live/pinned automatic-advancement policy. The
 [browser acceptance suite](../tests/found-footy-connectivity/README.md) owns
 midnight, wake, marker, carryover, disclosure, history, and shared-target
-coverage. FF-105 remains separate open work.
+coverage. The [FF-105 retry correction](#ff-105--retry-failed-recovery-snapshots)
+is also in source and awaits deployment.
 
 ## Remaining re-foundation work
 
@@ -383,7 +404,7 @@ and recovery triggers. The broader frontend re-foundation still
 owns:
 
 - exposing freshness separately from transport health in the visible UI;
-- completing failed-snapshot recovery (FF-105);
+- deploying and validating failed-snapshot recovery (FF-105);
 - aborting superseded search requests;
 - resolving the next-match-day staging cutoff; and
 - the accessible interaction/component migration.

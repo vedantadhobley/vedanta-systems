@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { testCalendar } from './calendar.mjs'
+import { testRecovery } from './recovery.mjs'
 
 const { chromium, webkit } = createRequire('/opt/browser/package.json')('playwright')
 const baseUrl = process.env.FOOTY_BROWSER_URL
@@ -145,6 +146,7 @@ for (const [name, engine, options] of [
     await browser.close()
   }
   await testCalendar(engine, name, options, baseUrl)
+  await testRecovery(engine, name, options, baseUrl)
 }
 
 console.log('FOUND_FOOTY_CONNECTIVITY_ACCEPTANCE_PASS')

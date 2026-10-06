@@ -103,14 +103,50 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
   const diagnostics = useRef(createFootyDiagnostics(entry => console.debug('[FootyLive]', entry))).current
   const parentRequests = useRef(new Map<number, AbortController>())
   const resyncTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const snapshotRecovery = useRef({
+    pending: false,
+    inFlight: false,
+    failures: 0,
+    retryScheduled: false,
+    disposed: false,
+  }).current
   const reconcileRef = useRef<(reason: string) => Promise<void>>(async () => {})
-  const requestResync = useCallback((reason: string) => {
-    if (resyncTimer.current) return
+  const canUseNetwork = useCallback(() => !snapshotRecovery.disposed &&
+    navigator.onLine !== false &&
+    shouldConnectFootyStream(document.visibilityState, streamSuspendedRef.current), [snapshotRecovery])
+  const scheduleResync = useCallback((reason: string, delay = 250, retry = false) => {
+    if (resyncTimer.current || snapshotRecovery.inFlight || !snapshotRecovery.pending || !canUseNetwork()) return
+    snapshotRecovery.retryScheduled = retry
     resyncTimer.current = setTimeout(() => {
       resyncTimer.current = null
+      snapshotRecovery.retryScheduled = false
       void reconcileRef.current(reason)
-    }, 250)
-  }, [])
+    }, delay)
+    if (retry) diagnostics.record({ stage: 'snapshot', outcome: 'retry-scheduled', reason: `backoff-${delay}ms` })
+  }, [canUseNetwork, diagnostics, snapshotRecovery])
+  const requestResync = useCallback((reason: string) => {
+    if (snapshotRecovery.disposed) return
+    snapshotRecovery.pending = true
+    snapshotRecovery.failures = 0
+    // A reconnect may have missed messages after an in-flight read began.
+    // Invalidate that read; it cannot commit or retire the newer obligation.
+    snapshotGenerationRef.current++
+    snapshotAbortRef.current?.abort()
+    if (snapshotRecovery.retryScheduled && resyncTimer.current) {
+      clearTimeout(resyncTimer.current)
+      resyncTimer.current = null
+      snapshotRecovery.retryScheduled = false
+    }
+    scheduleResync(reason)
+  }, [scheduleResync, snapshotRecovery])
+  const suspendRecovery = useCallback(() => {
+    snapshotRecovery.pending = true
+    snapshotGenerationRef.current++
+    if (resyncTimer.current) clearTimeout(resyncTimer.current)
+    resyncTimer.current = null
+    snapshotRecovery.retryScheduled = false
+    snapshotAbortRef.current?.abort()
+  }, [snapshotRecovery])
   const targetAbortRef = useRef<AbortController | null>(null)
   const targetGenerationRef = useRef(0)
   const targetRequestRef = useRef<{ eventId: string; shareId?: string } | null>(null)
@@ -173,8 +209,7 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
     })
   }, [fixtureDates, diagnostics, journal, requestResync])
 
-  const fetchFixtureSnapshot = useCallback(async (isInitial = false) => {
-    const generation = ++snapshotGenerationRef.current
+  const fetchFixtureSnapshot = useCallback(async (generation: number): Promise<boolean> => {
     const startRevision = journal.revision()
     snapshotAbortRef.current?.abort()
     const controller = new AbortController()
@@ -185,8 +220,6 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
       controller.abort()
     }, 15_000)
 
-    if (isInitial) setState(current => ({ ...current, isLoading: true }))
-
     try {
       const response = await fetch(`${API_BASE}/fixtures`, { signal: controller.signal })
       if (!response.ok) throw new Error(`fixture snapshot returned ${response.status}`)
@@ -194,13 +227,14 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
       if (!isFixturesResponse(body)) throw new Error('fixture snapshot did not match the public presentation contract')
       if (controller.signal.aborted || generation !== snapshotGenerationRef.current) {
         diagnostics.record({ stage: 'snapshot', outcome: 'ignored', reason: 'superseded' })
-        return
+        return false
       }
 
       const fixtures = journal.replay(orderFixturesForPresentation(body.fixtures), startRevision)
       if (!fixtures) throw new Error('live replay overflow')
       diagnostics.record({ stage: 'snapshot', outcome: 'applied', count: fixtures.length })
       setState(current => {
+        if (controller.signal.aborted || generation !== snapshotGenerationRef.current) return current
         const recoveries = new Map(current.parentRecoveries.map(item => [`${item.fixtureId}:${item.eventId}`, item]))
         for (const recovery of journal.missingEvents(fixtures, startRevision)) {
           const key = `${recovery.fixtureId}:${recovery.eventId}`
@@ -221,22 +255,24 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
           error: null,
         }
       })
+      return true
     } catch (error) {
-      if ((!timedOut && controller.signal.aborted) || generation !== snapshotGenerationRef.current) return
+      if ((!timedOut && controller.signal.aborted) || generation !== snapshotGenerationRef.current) return false
       console.error('[FootyStream] Failed to fetch fixture snapshot:', error)
       diagnostics.record({ stage: 'snapshot', outcome: 'failed' })
-      if (error instanceof Error && error.message === 'live replay overflow') requestResync('snapshot-replay-overflow')
-      setState(current => ({
+      setState(current => generation !== snapshotGenerationRef.current ? current : {
         ...current,
         isLoading: false,
         isChangingDate: false,
         isBackendOnline: false,
         error: 'Failed to refresh fixtures',
-      }))
+      })
+      return false
     } finally {
       clearTimeout(timeout)
+      if (snapshotAbortRef.current === controller) snapshotAbortRef.current = null
     }
-  }, [fixtureDates, diagnostics, journal, requestResync])
+  }, [fixtureDates, diagnostics, journal])
 
   useEffect(() => {
     for (const [fixtureId, controller] of parentRequests.current) {
@@ -392,14 +428,36 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
   }, [getDateForTimestamp, journal, diagnostics, requestResync])
 
   const reconcile = useCallback(async (reason: string) => {
+    if (!snapshotRecovery.pending || snapshotRecovery.inFlight || !canUseNetwork()) return
+    snapshotRecovery.inFlight = true
+    const generation = snapshotGenerationRef.current
     const targetRequest = targetRequestRef.current
-    refreshToday()
-    console.log(`[FootyStream] Reconciling fixture snapshot (${reason})`)
-    await fetchFixtureSnapshot(false)
-    if (targetRequestRef.current === targetRequest && targetRequest) {
-      await resolveSharedTarget(targetRequest.eventId, targetRequest.shareId, false)
+    try {
+      refreshToday()
+      console.log(`[FootyStream] Reconciling fixture snapshot (${reason})`)
+      const applied = await fetchFixtureSnapshot(generation)
+      if (generation === snapshotGenerationRef.current && applied) {
+        snapshotRecovery.pending = false
+        snapshotRecovery.failures = 0
+      }
+    } finally {
+      snapshotRecovery.inFlight = false
+      if (snapshotRecovery.pending && canUseNetwork()) {
+        if (generation !== snapshotGenerationRef.current) scheduleResync('superseded-snapshot')
+        else {
+          const delay = Math.min(1000 * 2 ** snapshotRecovery.failures, 30_000)
+          snapshotRecovery.failures = Math.min(snapshotRecovery.failures + 1, 5)
+          scheduleResync('snapshot-retry', delay, true)
+        }
+      }
     }
-  }, [fetchFixtureSnapshot, refreshToday, resolveSharedTarget])
+    // Retained-share revalidation has its own abort/generation guards. It must
+    // neither clear nor block full-window snapshot recovery.
+    if (generation === snapshotGenerationRef.current && canUseNetwork() &&
+      targetRequestRef.current === targetRequest && targetRequest) {
+      void resolveSharedTarget(targetRequest.eventId, targetRequest.shareId, false)
+    }
+  }, [canUseNetwork, fetchFixtureSnapshot, refreshToday, resolveSharedTarget, scheduleResync, snapshotRecovery])
   reconcileRef.current = reconcile
 
   const disconnectSSE = useCallback(() => {
@@ -414,7 +472,7 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
   const connectSSE = useCallback(() => {
     if (
       eventSourceRef.current ||
-      !shouldConnectFootyStream(document.visibilityState, streamSuspendedRef.current)
+      !canUseNetwork()
     ) return
 
     const eventSource = new EventSource(`${API_BASE}/stream`)
@@ -422,6 +480,7 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
     streamLastMessageAtRef.current = Date.now()
 
     eventSource.onopen = () => {
+      if (eventSourceRef.current !== eventSource) return
       reconnectAttempts.current = 0
       setState(current => ({ ...current, isConnected: true, error: null }))
     }
@@ -466,13 +525,13 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
     eventSource.onerror = () => {
       if (eventSourceRef.current !== eventSource) return
       disconnectSSE()
-      if (!shouldConnectFootyStream(document.visibilityState, streamSuspendedRef.current)) return
+      if (!canUseNetwork()) return
 
       const delay = Math.min(1000 * Math.pow(2, reconnectAttempts.current), 30000)
       reconnectAttempts.current++
       reconnectTimeoutRef.current = setTimeout(() => connectSSERef.current(), delay)
     }
-  }, [applyLiveEvent, diagnostics, disconnectSSE, requestResync])
+  }, [applyLiveEvent, canUseNetwork, diagnostics, disconnectSSE, requestResync])
   connectSSERef.current = connectSSE
 
   const restartSSE = useCallback(() => {
@@ -521,7 +580,7 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
       if (wakeTimer) return
       wakeTimer = setTimeout(() => {
         wakeTimer = null
-        if (!shouldConnectFootyStream(document.visibilityState, streamSuspendedRef.current)) return
+        if (!canUseNetwork()) return
         refreshToday()
         reconnectAttempts.current = 0
         const shouldRestart = forceRestart
@@ -532,10 +591,14 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
     }
     const onVisibility = () => {
       if (document.visibilityState === 'visible') scheduleWake(false)
-      else disconnectSSE()
+      else {
+        suspendRecovery()
+        disconnectSSE()
+      }
     }
     const onPageHide = () => {
       streamSuspendedRef.current = true
+      suspendRecovery()
       disconnectSSE()
     }
     const onPageShow = () => {
@@ -543,20 +606,27 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
       scheduleWake(true)
     }
     const onOnline = () => scheduleWake(true)
+    const onOffline = () => {
+      suspendRecovery()
+      disconnectSSE()
+    }
 
+    snapshotRecovery.disposed = false
     connectSSERef.current()
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('pagehide', onPageHide)
     window.addEventListener('pageshow', onPageShow)
     window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
     return () => {
       if (wakeTimer) clearTimeout(wakeTimer)
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pagehide', onPageHide)
       window.removeEventListener('pageshow', onPageShow)
       window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
     }
-  }, [disconnectSSE, refreshToday, restartSSE])
+  }, [canUseNetwork, disconnectSSE, refreshToday, restartSSE, snapshotRecovery, suspendRecovery])
 
   useEffect(() => {
     const watchdog = setInterval(() => {
@@ -564,12 +634,12 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
       if (
         eventSourceRef.current &&
         lastMessageAt !== null &&
-        shouldConnectFootyStream(document.visibilityState, streamSuspendedRef.current) &&
+        canUseNetwork() &&
         Date.now() - lastMessageAt > STREAM_STALE_MS
       ) restartSSE()
     }, STREAM_WATCHDOG_MS)
     return () => clearInterval(watchdog)
-  }, [restartSSE])
+  }, [canUseNetwork, restartSSE])
 
   // Midnight updates the calendar, not the user's selection. This must also
   // run for historical/future views without waiting for a match event.
@@ -593,15 +663,21 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
   }, [mode, refreshToday, requestResync])
 
   useEffect(() => () => {
+    snapshotRecovery.disposed = true
+    snapshotRecovery.pending = false
+    snapshotGenerationRef.current++
     for (const controller of parentRequests.current.values()) controller.abort()
     parentRequests.current.clear()
     if (resyncTimer.current) clearTimeout(resyncTimer.current)
+    resyncTimer.current = null
+    snapshotRecovery.retryScheduled = false
     if (dateTransitionFrameRef.current !== null) cancelAnimationFrame(dateTransitionFrameRef.current)
     snapshotAbortRef.current?.abort()
     targetAbortRef.current?.abort()
     if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current)
     eventSourceRef.current?.close()
-  }, [])
+    eventSourceRef.current = null
+  }, [snapshotRecovery])
 
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 

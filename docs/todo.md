@@ -84,15 +84,22 @@ visual redesign.
   and shared-target views, including the check/arrow and carryover. Immediate
   snapshot recovery and date-independent streaming are preserved. See
   [the rollover behavior](./found-footy-timezone.md#carryover-behavior).
-- [ ] Fix FF-105: keep a pending recovery obligation after a failed fixture
-  snapshot even when SSE heartbeats stay healthy. Found Footy's October 3
-  Chromium/WebKit reproduction against deployed assets used one HTTP 502 after
-  reconnect; stale data persisted without retry until reload. Add cancellable,
-  backoff-bounded, coalesced snapshot retries; finish recovery only on success.
-  Preserve last-good data and abort/generation protection. Cover failed reads,
-  healthy heartbeats, retries, suspension/unmount, and stale responses. This is
-  consumer-owned and separate from the calendar fix. See
-  [the recovery gap](./found-footy-live-data.md#ff-105--failed-snapshot-recovery-remains-open).
+- [x] Implement FF-105 snapshot retry in source, not production. Retain one
+  recovery obligation across failed reads even when SSE heartbeats stay
+  healthy. Only a valid latest-generation snapshot completes recovery; retries
+  use 1/2/4/8/16/30-second delays with a 30-second cap. Preserve last-good data,
+  one in-flight read, abort/generation protection, and live-message replay.
+  Hidden/page-cache/offline suspension cancels work; resume recovers promptly.
+  Desktop Chromium and mobile-WebKit checks cover initial/recovery failures,
+  healthy heartbeats, capped backoff, suspension, timeout, stale responses,
+  replay, and route exit. See
+  [the retry contract](./found-footy-live-data.md#ff-105--retry-failed-recovery-snapshots).
+- [ ] Deploy the selected-date and FF-105 corrections with a frontend-only
+  release after approval. Verify public snapshot recovery, stream lifecycle,
+  midnight markers, and preserved selection/disclosures; confirm phone wake
+  behavior. Update release evidence and notify the Found Footy owner before
+  closing its FF-105 validation record. No API, producer, or schema change is
+  required.
 - [ ] Trace natural clip changes and zero-candidate completion through client
   application before closing FF-085/FF-086. Existing browser tabs must load
   the new bundle; reconnect alone does not update JavaScript. The
