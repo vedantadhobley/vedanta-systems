@@ -262,16 +262,16 @@ causes scroll lag or keeps the mobile radio awake fails the gate.
   midnight, and timezone reconciliation; abort/generation
   protection for snapshots; targeted fixture/status/video updates; and an
   IANA-consistent date index derived from the complete snapshot.
-- **2026-10-05 source correction, not deployed:** replace the live/pinned
+- **Calendar correction deployed 2026-10-09 (`c2807d5`):** replace the live/pinned
   automatic-follow mode with separate selected/current dates. Midnight and
   wake refresh the marker and data, not calendar selection or disclosure state.
-- **2026-10-06 source correction, not deployed:** FF-105 keeps recovery pending
+- **FF-105 deployed 2026-10-09 (`c2807d5`):** keep recovery pending
   after failed snapshots, regardless of healthy SSE. Single-flight retries use
   capped backoff, suspend when hidden/offline, resume promptly, and complete
   only after a valid latest-generation snapshot. Route exit cancels work;
   generation protection and concurrent live-message replay remain. See
   [the recovery contract](../found-footy-live-data.md#ff-105--retry-failed-recovery-snapshots).
-- **Landed in source:** the route, not selected date or video playback, owns
+- **Deployed:** the route, not selected date or video playback, owns
   one visible-document SSE connection. Date selection filters the retained
   backend window without a REST read. Lifecycle wake signals coalesce into one
   replacement stream and snapshot; a heartbeat watchdog recovers silent

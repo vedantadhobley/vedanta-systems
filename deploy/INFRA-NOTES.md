@@ -468,3 +468,9 @@ If rollback is authorized, retag both preserved images as
 `vedanta-systems-prod-frontend:latest`, recreate only `api` then `frontend`
 with `--no-deps --no-build`, and repeat the public card, media-range, SSE, and
 health checks.
+
+## 13. Calendar and snapshot-retry rollout — 2026-10-09
+
+Frontend `c2807d5` deploys calendar correction `7b49672` and FF-105 retry.
+See [the release record](./releases/2026-10-09-calendar-retry.md) for exact
+images, validation, scope, and rollback. The API and producer are unchanged.

@@ -40,7 +40,8 @@ Desktop Chromium and mobile-sized WebKit cover:
 - route exit with a scheduled retry or a late in-flight response.
 
 These are deterministic engine checks, not physical-iPhone acceptance. The
-calendar and FF-105 fixes are in source, not production. See
+calendar and FF-105 fixes are deployed in frontend `c2807d5` on October 9. See
+[the rollout record](../../deploy/releases/2026-10-09-calendar-retry.md) and
 [the retry contract](../../docs/found-footy-live-data.md#ff-105--retry-failed-recovery-snapshots).
 
 Build the pinned Playwright image through `tests/btop-browser/build.sh`, keep the
@@ -53,6 +54,33 @@ docker compose -f docker-compose.found-footy-browser-test.yml run --rm --no-deps
 The runner creates no frontend, API, broker, or persistent state. It uses the
 same browser image as the existing btop acceptance suite; the two products keep
 separate stream and recovery contracts.
+
+## Live SSE and REST recovery
+
+`live-recovery.mjs` uses the real page, public SSE, and successful REST reads.
+After wake, only the test browser's next five snapshot responses become HTTP
+502. The real stream must deliver a heartbeat while recovery remains pending;
+the next REST snapshot must succeed without a page reload or SSE restart.
+The selected historical date must stay selected, and successful recovery must
+stop retries. No production service or application data is changed.
+
+Run it against the deployed bundle:
+
+```sh
+docker compose -f docker-compose.found-footy-browser-test.yml run --rm --no-deps \
+  -e FOOTY_BROWSER_URL=https://vedanta.systems/workspace/found-footy \
+  -e FOOTY_EXPECTED_BUNDLE=/assets/<deployed-index-bundle>.js \
+  --entrypoint node browsers /app/tests/found-footy-connectivity/live-recovery.mjs
+```
+
+To run the complete deterministic suite against production, use the same URL
+override with the default entrypoint. Its calendar and recovery scenarios
+control browser clock/REST/SSE; the initial lifecycle cases use real SSE.
+
+The complete suite and real-SSE/REST recovery check passed against deployed
+`c2807d5` on October 9 in desktop Chromium and mobile-sized WebKit. The
+[release record](../../deploy/releases/2026-10-09-calendar-retry.md) owns public
+verification and physical-device follow-ups.
 
 The 2026-09-18 production rollout ran the same suite against the public
 `46b8e4c` bundle and real production SSE endpoint, while retaining the

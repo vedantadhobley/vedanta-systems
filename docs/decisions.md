@@ -1213,3 +1213,19 @@ contract change is required. The
 owns the policy; the [correctness work list](./todo.md#now--found-footy-presentation-and-media-correctness)
 owns the release gate. This corrects FF-105 without adding football-domain
 knowledge or a shared connection framework.
+
+## 2026-10-09 — release calendar selection and snapshot retry
+
+Frontend `c2807d5`, including calendar correction `7b49672`, is deployed.
+This completes the source-only release states recorded on October 5 and 6;
+their runtime decisions are unchanged. Only the frontend was recreated. The
+BFF, producer, NATS wire contract, and durable services did not change.
+
+Public Chromium/mobile-WebKit calendar and retry acceptance passed. The real
+SSE/REST check also recovered through five browser-local HTTP 502 responses
+while heartbeats stayed healthy, then stopped retrying without reloading or
+changing the selected date. Existing tabs need one reload to obtain the new
+bundle; physical-phone acceptance remains separate. The
+[release record](../deploy/releases/2026-10-09-calendar-retry.md) owns exact
+images, verification, and rollback; do not edit the earlier dated status into
+a claim that production was already fixed then.

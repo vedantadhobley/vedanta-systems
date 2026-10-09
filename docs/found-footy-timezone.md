@@ -49,7 +49,7 @@ even when its timezone-local kickoff date is yesterday. It remains visible and
 receives targeted updates until Found Footy moves it out of the playing group.
 A historical or future view remains scoped to its selected kickoff date.
 
-**Source correction (2026-10-05, not deployed):** midnight or wake must not
+**Deployed correction (2026-10-09, frontend `c2807d5`):** midnight or wake must not
 advance the selected calendar date. Update the active timezone's current day
 and navigation marker independently: yesterday gains an arrow toward today;
 a future selection that becomes today gains the check. Keep existing
@@ -58,8 +58,8 @@ load selects today; explicit historical and shared-target routes preserve
 their context. Carryover belongs to the actual current-day view, while any
 selected kickoff date continues receiving live updates. See
 [the calendar contract](./found-footy-live-data.md#selected-date-and-current-day).
-The deployed bundle still auto-advances the ordinary today view and can delay
-a future-selected day's promotion until an unrelated render.
+This supersedes the old automatic-follow mode. See
+[the rollout record](../deploy/releases/2026-10-09-calendar-retry.md).
 
 ### Why One Future Day?
 

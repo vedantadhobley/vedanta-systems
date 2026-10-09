@@ -78,13 +78,13 @@ visual redesign.
   day. Midnight and wake must refresh the day, marker, and navigation index
   without advancing selection or resetting disclosures. A fresh ordinary-route
   load selects today; historical and shared routes preserve their context.
-  Landed in source, not production. Remove the follow-today mode and resolve
-  route defaults once per navigation. Desktop Chromium and mobile-WebKit
+  Deployed in frontend `c2807d5` on October 9. Remove the follow-today mode and
+  resolve route defaults once per navigation. Public Chromium and mobile-WebKit
   acceptance passes for midnight/wake on today, historical, future-selected,
   and shared-target views, including the check/arrow and carryover. Immediate
   snapshot recovery and date-independent streaming are preserved. See
   [the rollover behavior](./found-footy-timezone.md#carryover-behavior).
-- [x] Implement FF-105 snapshot retry in source, not production. Retain one
+- [x] Deploy FF-105 snapshot retry in frontend `c2807d5` on October 9. Retain one
   recovery obligation across failed reads even when SSE heartbeats stay
   healthy. Only a valid latest-generation snapshot completes recovery; retries
   use 1/2/4/8/16/30-second delays with a 30-second cap. Preserve last-good data,
@@ -94,12 +94,15 @@ visual redesign.
   healthy heartbeats, capped backoff, suspension, timeout, stale responses,
   replay, and route exit. See
   [the retry contract](./found-footy-live-data.md#ff-105--retry-failed-recovery-snapshots).
-- [ ] Deploy the selected-date and FF-105 corrections with a frontend-only
-  release after approval. Verify public snapshot recovery, stream lifecycle,
-  midnight markers, and preserved selection/disclosures; confirm phone wake
-  behavior. Update release evidence and notify the Found Footy owner before
-  closing its FF-105 validation record. No API, producer, or schema change is
-  required.
+- [x] Deploy the selected-date and FF-105 corrections with a frontend-only
+  release. Public snapshot recovery, stream lifecycle, midnight markers, and
+  preserved selection/disclosures pass Chromium/mobile-WebKit acceptance.
+  No API, producer, or schema changed. See
+  [the release record](../deploy/releases/2026-10-09-calendar-retry.md).
+- [ ] Confirm wake, recovery, and selected-date preservation on physical
+  iPhone Safari/Chrome. Engine checks do not replace physical-device acceptance.
+- [ ] Hand the production evidence to the Found Footy owner for its canonical
+  FF-105 validation record; do not change producer state or polling here.
 - [ ] Trace natural clip changes and zero-candidate completion through client
   application before closing FF-085/FF-086. Existing browser tabs must load
   the new bundle; reconnect alone does not update JavaScript. The

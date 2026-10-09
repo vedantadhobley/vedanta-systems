@@ -151,17 +151,18 @@ Pattern A vs B is the central architectural call here — see
 
 ## Active state
 
-- **Found Footy calendar selection corrected in source (2026-10-05), not
-  deployed**: selected date and reactive today are separate. Midnight/wake
-  refresh the marker and data without advancing selection or resetting
-  disclosures. See
+- **Found Footy calendar selection deployed (2026-10-09)**: frontend
+  `c2807d5` includes `7b49672`. Selected date and reactive today are separate.
+  Midnight/wake refresh the marker and data without advancing selection or
+  resetting disclosures. See
   [calendar and recovery](./docs/found-footy-live-data.md#selected-date-and-current-day).
-- **FF-105 corrected in source (2026-10-06), not deployed**: failed full-window
-  snapshots retain a recovery obligation even while SSE stays healthy. One
+- **FF-105 deployed (2026-10-09)**: frontend `c2807d5` keeps full-window recovery
+  pending after failure even while SSE stays healthy. One
   in-flight read retries with capped backoff until success; hidden/offline
   suspension cancels work, resume recovers promptly, and route exit disposes it.
-  Chromium/mobile-WebKit checks pass. Deploy with the calendar correction;
-  no backend or schema change is required. See
+  Public Chromium/mobile-WebKit and real-SSE recovery checks pass; no backend
+  or schema changed. Physical-phone acceptance remains separate. See
+  [the rollout record](./deploy/releases/2026-10-09-calendar-retry.md) and
   [snapshot retries](./docs/found-footy-live-data.md#ff-105--retry-failed-recovery-snapshots).
 - **OG card consolidation deployed (2026-09-27)**: nginx routes crawlers to
   the typed BFF card renderer, which shares retained-event lookup with GUI
@@ -174,11 +175,12 @@ Pattern A vs B is the central architectural call here — see
   risks before another public deployment. This repo then owns the btop BFF and
   browser migration; exporter, relay, NATS, and node-deployment work stays in
   its cross-project owners. See @docs/todo.md.
-- **Frontend visual/component re-foundation paused**: FF-077 has landed the
-  Found Footy data foundation in source: backend-owned presentation, targeted
-  live updates, live/pinned intent, carryover, and recovery. Route ownership,
-  explicit freshness UI, accessible primitives, and the two-plane visual
-  migration remain. Do not apply the visual system until its design is ready.
+- **Frontend visual/component re-foundation paused**: Found Footy's deployed
+  foundation includes backend-owned presentation, targeted live updates,
+  route-owned SSE, stable calendar selection, carryover, and snapshot recovery.
+  Remaining route migrations, explicit freshness UI, accessible primitives,
+  and the two-plane visual migration remain. Do not apply the visual system
+  until its design is ready.
 - **FF-085/FF-086 deployed, validating (2026-09-08)**: the coordinated cutover used
   consumer `ca1f8e5` with Found Footy `3723ce2` (includes producer `dbc2a76`)
   and shared schemas `fcfb28f`. Only `event.update` / SSE `event_update` is

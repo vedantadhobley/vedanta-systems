@@ -5,17 +5,23 @@ visibility and navigation policy live in
 [timezone-aware fixture scoping](./found-footy-timezone.md). Found Footy's
 producer contract is authoritative in its `docs/api.md`.
 
+**Frontend recovery release (2026-10-09):** `c2807d5` deploys the selected-date
+correction and FF-105 retry. Public calendar/retry acceptance and real-SSE/REST
+recovery pass in desktop Chromium and mobile-sized WebKit. The BFF and producer
+are unchanged; physical-phone acceptance remains separate. See
+[the rollout record](../deploy/releases/2026-10-09-calendar-retry.md).
+
 **Release state (2026-09-08):** FF-085/FF-086 is **deployed, validating**.
-Production runs consumer `ca1f8e5`, Found Footy `3723ce2` (includes producer
-`dbc2a76`), and shared schemas `fcfb28f`. Only `event.update` is routed; there
-is no dual-subject listener. Deployment and connection checks passed, while
+The coordinated rollout used consumer `ca1f8e5`, Found Footy `3723ce2`
+(includes producer `dbc2a76`), and shared schemas `fcfb28f`. Only `event.update`
+is routed; there is no dual-subject listener. Deployment and connection checks passed, while
 natural event-to-React acceptance remains open. See
 [post-rollout verification](#post-rollout-verification) and
 [the coordinated release gate](#coordinated-release-gate).
 
-**Presentation-contract state (2026-09-18):** Found Footy production runs
+**Presentation-contract rollout (2026-09-18):** Found Footy deployed
 `d256c7e`, including additive producer commits `921e187` and `41b7d5e`.
-Vedanta Systems consumer `64dd22e` is deployed and consumes that contract
+Vedanta Systems consumer `64dd22e` deployed support for that contract
 directly. Existing tabs still need one reload because reconnecting replaces
 data but cannot replace an already-loaded JavaScript bundle. See the
 [deployment record](../deploy/INFRA-NOTES.md#9-found-footy-public-presentation-consumer-rollout--2026-09-18).
@@ -216,7 +222,8 @@ also invalidates in-flight bridge reads; reconnect forces a new REST snapshot.
 
 ### FF-105 — retry failed recovery snapshots
 
-**Release status:** corrected in source on October 6, not deployed. Found
+**Release status:** deployed on October 9 in frontend `c2807d5`; see
+[the rollout record](../deploy/releases/2026-10-09-calendar-retry.md). Found
 Footy's October 3 isolated Chromium and WebKit reproduction used deployed
 consumer assets: an initial snapshot succeeded, SSE reconnected, the recovery
 snapshot returned HTTP 502, and healthy heartbeats continued without a snapshot
@@ -248,7 +255,7 @@ covers healthy-heartbeat failures, initial-load failure, capped backoff,
 suspension, timeouts, stale responses, concurrent message replay, and route
 exit in desktop Chromium and mobile-sized WebKit. Physical-phone acceptance
 remains a separate check. No producer, NATS contract, or football-domain logic
-change is needed. Deployment and public verification remain in
+change is needed. Public acceptance and follow-ups remain in
 [the correctness work list](./todo.md#now--found-footy-presentation-and-media-correctness).
 
 While a shared target remains in the URL, recovery also reacquires its targeted
@@ -390,12 +397,12 @@ with a 250-millisecond coalescing delay; it does not wait for the next fixture
 event or heartbeat. The silent-stream watchdog remains a fallback when normal
 browser lifecycle recovery is missed.
 
-**Release status:** the selected-date correction is in source, not production.
+**Release status:** deployed on October 9 in frontend `c2807d5`.
 It supersedes the previous live/pinned automatic-advancement policy. The
 [browser acceptance suite](../tests/found-footy-connectivity/README.md) owns
 midnight, wake, marker, carryover, disclosure, history, and shared-target
 coverage. The [FF-105 retry correction](#ff-105--retry-failed-recovery-snapshots)
-is also in source and awaits deployment.
+is deployed in the same release.
 
 ## Remaining re-foundation work
 
@@ -404,7 +411,7 @@ and recovery triggers. The broader frontend re-foundation still
 owns:
 
 - exposing freshness separately from transport health in the visible UI;
-- deploying and validating failed-snapshot recovery (FF-105);
+- physical-phone wake/recovery acceptance;
 - aborting superseded search requests;
 - resolving the next-match-day staging cutoff; and
 - the accessible interaction/component migration.
