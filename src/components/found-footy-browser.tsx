@@ -443,7 +443,7 @@ export function FoundFootyBrowser({
       .map(g => ({
         ...g,
         liveCount: g.fixtures.filter(f => getFixturePresentationState(f) === 'playing').length,
-        isFinal: g.fixtures.length > 0 && g.fixtures.every(f => f.league.round_kind === 'final'),
+        hasFinal: g.fixtures.some(f => f.league.round_kind === 'final'),
       }))
       .sort((a, b) => a.league.priority - b.league.priority || a.league.id - b.league.id)
   }, [allDateFixtures])
@@ -683,12 +683,12 @@ export function FoundFootyBrowser({
           ) : (
             <>
               {competitionGroups.map(group => {
-                const isFinal = group.isFinal
-                const isOpen = isFinal || expandedCompetition === group.league.id
+                const isLockedOpen = group.hasFinal
+                const isOpen = isLockedOpen || expandedCompetition === group.league.id
                 return (
                   <div key={group.league.id}>
-                    {isFinal ? (
-                      /* Finals are never hidden — the filled down arrow, permanently (open + locked). No toggle. */
+                    {isLockedOpen ? (
+                      /* A final locks its competition open, including a same-day third-place match. No toggle. */
                       <div
                         className="w-full flex items-center gap-2 px-1 py-1.5"
                         style={{ fontSize: 'var(--text-size-base)' }}

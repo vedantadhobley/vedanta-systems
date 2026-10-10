@@ -585,6 +585,10 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
         reconnectAttempts.current = 0
         const shouldRestart = forceRestart
         forceRestart = false
+        // Foreground can arrive without visibilitychange and with an existing
+        // stream. Reconcile now, even if no new SSE marker or match follows.
+        // A later connection marker still closes the registration gap.
+        requestResync('browser-foreground')
         if (shouldRestart) restartSSE()
         else connectSSERef.current()
       }, 0)
@@ -605,6 +609,11 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
       streamSuspendedRef.current = false
       scheduleWake(true)
     }
+    const onFocus = (event: FocusEvent) => {
+      // Input/button focus is not a browser return. Keep healthy SSE on a
+      // window-focus return; the snapshot still verifies authoritative data.
+      if (event.target === window) scheduleWake(false)
+    }
     const onOnline = () => scheduleWake(true)
     const onOffline = () => {
       suspendRecovery()
@@ -614,6 +623,9 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
     snapshotRecovery.disposed = false
     connectSSERef.current()
     document.addEventListener('visibilitychange', onVisibility)
+    document.addEventListener('freeze', onPageHide)
+    document.addEventListener('resume', onPageShow)
+    window.addEventListener('focus', onFocus)
     window.addEventListener('pagehide', onPageHide)
     window.addEventListener('pageshow', onPageShow)
     window.addEventListener('online', onOnline)
@@ -621,12 +633,15 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
     return () => {
       if (wakeTimer) clearTimeout(wakeTimer)
       document.removeEventListener('visibilitychange', onVisibility)
+      document.removeEventListener('freeze', onPageHide)
+      document.removeEventListener('resume', onPageShow)
+      window.removeEventListener('focus', onFocus)
       window.removeEventListener('pagehide', onPageHide)
       window.removeEventListener('pageshow', onPageShow)
       window.removeEventListener('online', onOnline)
       window.removeEventListener('offline', onOffline)
     }
-  }, [canUseNetwork, disconnectSSE, refreshToday, restartSSE, snapshotRecovery, suspendRecovery])
+  }, [canUseNetwork, disconnectSSE, refreshToday, requestResync, restartSSE, snapshotRecovery, suspendRecovery])
 
   useEffect(() => {
     const watchdog = setInterval(() => {

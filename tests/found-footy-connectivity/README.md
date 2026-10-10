@@ -39,6 +39,26 @@ Desktop Chromium and mobile-sized WebKit cover:
   request timeout; and
 - route exit with a scheduled retry or a late in-flight response.
 
+The October 10 source regressions additionally cover:
+
+- window focus and document resume without a visibility change or match update;
+- direct snapshot recovery even if a resumed stream has no connection marker;
+- freeze suspension, coalesced resume/restore/online/focus, and focus-only
+  recovery without restarting healthy SSE;
+- hidden/offline suppression, element-focus exclusion, failed foreground-read
+  retry, and removal of foreground listeners after route exit; and
+- a final alone or with a third-place match locking only its competition open,
+  normal fixture/event disclosure, and no inference from a `Final` text label
+  or a final on another selected date.
+
+These foreground/finals corrections passed the complete source/dev suite in
+desktop Chromium and mobile-sized WebKit on October 10. Type-checking, focused
+consumer tests, and the production asset build also passed. They are not
+deployed. The browser checks use synthetic lifecycle signals; actual
+installed-app iPhone behavior remains a separate acceptance step. Event targets follow the
+[Chrome lifecycle documentation](https://developer.chrome.com/docs/web-platform/page-lifecycle-api)
+and [window-focus documentation](https://developer.mozilla.org/en-US/docs/Web/API/Window/focus_event).
+
 These are deterministic engine checks, not physical-iPhone acceptance. The
 calendar and FF-105 fixes are deployed in frontend `c2807d5` on October 9. See
 [the rollout record](../../deploy/releases/2026-10-09-calendar-retry.md) and

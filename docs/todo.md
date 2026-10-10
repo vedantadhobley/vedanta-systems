@@ -101,6 +101,18 @@ visual redesign.
   [the release record](../deploy/releases/2026-10-09-calendar-retry.md).
 - [ ] Confirm wake, recovery, and selected-date preservation on physical
   iPhone Safari/Chrome. Engine checks do not replace physical-device acceptance.
+- [x] Correct foreground recovery in source (October 10): handle window focus
+  without visibilitychange and document freeze/resume through the existing
+  coordinator. Request an authoritative snapshot without waiting for a new
+  SSE marker or match update; retain healthy SSE for focus-only recovery.
+  Input/button focus does not trigger recovery. Not deployed.
+- [x] Correct finals disclosure in source (October 10): any backend-labelled
+  final in the selected-date competition group locks the group open, including
+  a same-day third-place match. Individual fixture/event expansion is unchanged;
+  no backend accordion policy or extra contract field. Not deployed.
+- [ ] Deploy the October 10 foreground/finals source corrections after
+  approval; validate focus-only return and installed-app wake on a physical
+  iPhone. Do not infer device lifecycle signals from synthetic engine checks.
 - [ ] Hand the production evidence to the Found Footy owner for its canonical
   FF-105 validation record; do not change producer state or polling here.
 - [ ] Trace natural clip changes and zero-candidate completion through client

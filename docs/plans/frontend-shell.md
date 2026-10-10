@@ -194,14 +194,17 @@ For a Found Footy date transition:
 - La Liga open on day 1 and present on day 2: day 2 starts closed.
 - La Liga open on day 1, absent on day 2, and present on day 3: day 3 also
   starts closed.
-- Skipping an empty date, manual navigation, live midnight rollover, and a
-  timezone-driven date change all reset the same state.
+- Every actual selected-date change, including skipping an empty date or
+  manual navigation, resets the same state. Midnight, wake, and timezone-mode
+  changes alone preserve selection and disclosure; see
+  [calendar selection](../found-footy-live-data.md#selected-date-and-current-day).
 - A competition, fixture, or event on the new date never inherits disclosure
   merely because an ID or list position happens to match.
 
 Automatic opening is explicit, not a general post-navigation heuristic:
 
-- a final remains open because its presentation policy is locked open; and
+- a competition containing any displayed backend-labelled final stays locked
+  open, including other same-day fixtures such as third place; and
 - a shared-link navigation opens its target competition, fixture, and event
   after the target date resolves.
 

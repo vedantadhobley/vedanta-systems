@@ -11,6 +11,13 @@ recovery pass in desktop Chromium and mobile-sized WebKit. The BFF and producer
 are unchanged; physical-phone acceptance remains separate. See
 [the rollout record](../deploy/releases/2026-10-09-calendar-retry.md).
 
+**Source follow-up (2026-10-10), not deployed:** foreground recovery now also
+handles window focus and document freeze/resume. It requests a snapshot
+directly, including when no visibility change or new SSE marker arrives.
+Competition sections lock open when any displayed fixture is a final.
+Source/dev acceptance passes in Chromium and mobile-sized WebKit; physical
+installed-app acceptance is still separate.
+
 **Release state (2026-09-08):** FF-085/FF-086 is **deployed, validating**.
 The coordinated rollout used consumer `ca1f8e5`, Found Footy `3723ce2`
 (includes producer `dbc2a76`), and shared schemas `fcfb28f`. Only `event.update`
@@ -70,6 +77,13 @@ from the backend.
 The browser consumes producer-owned league presentation directly:
 `priority`, `round_label`, and `round_kind`. It never sorts by provider league
 ID or parses the provider's raw round string.
+
+The frontend owns accordion policy: a competition section stays locked open
+when any fixture in its selected-date view has `round_kind: final`. A same-day
+third-place match therefore stays visible too. Fixtures and events inside the
+section still expand normally. No auto-open-but-collapsible mode or match-count
+limit is added. Found Footy owns final classification, not this site's accordion
+behavior; no producer field or NATS message is needed for this rule.
 
 Each event carries `kind`, `presentation_state`, `presentation.label`,
 `presentation.team_side`, nullable `presentation.score_before` and
@@ -189,23 +203,32 @@ recency timestamp.
 The Found Footy route owns one browser SSE connection while the document is
 visible. Selected date, search, and video playback
 do not open, close, or replace it. Route exit, `visibilitychange` to hidden,
-`pagehide`, and browser offline close it. A visible stream with no message for
-75 seconds is treated as stalled; the BFF heartbeat interval is 30 seconds.
+`pagehide`, document `freeze`, and browser offline close it. A visible stream
+with no message for 75 seconds is treated as stalled; the BFF heartbeat
+interval is 30 seconds.
 
 The browser requests a complete `GET /api/found-footy/fixtures` snapshot on:
 
 - initial provider setup;
 - every SSE connection marker, including reconnection;
 - BFF-to-NATS connect or reconnect;
-- the replacement connection after `visibilitychange`, `pageshow`, or browser
-  `online` recovery;
+- foreground recovery after visible `visibilitychange`, `pageshow`, document
+  `resume`, window `focus`, or browser `online`;
 - active-timezone midnight while the document is visible; and
 - timezone-mode change.
 
-Visibility, page-cache, and network recovery signals are coalesced before they
-replace the stream. The new connection's marker requests one snapshot after
-the BFF has registered the browser, closing the non-replaying gap. Opening a
-video does not weaken live-data correctness and requires no later recovery.
+Visibility, page-cache, freeze/resume, window-focus, and network recovery
+signals share the existing wake/retry coordinator. Each wake requests a
+snapshot directly, even if an existing SSE connection looks healthy or a new
+connection marker has not arrived. Focus on an input/button does not count as
+window focus. Hidden/offline signals do not fetch; disposal removes listeners.
+
+Window-focus recovery retains healthy SSE. Resume, page restore, and online
+recovery replace it; visibility recovery reconnects a closed stream. A burst
+coalesces into one recovery snapshot. A later new connection marker can
+supersede an earlier read: it still requests a snapshot after the BFF registers
+the browser, closing the non-replaying gap. Opening a video does not weaken
+live-data correctness and requires no later recovery.
 Changing dates filters the retained complete fixture window and performs no
 network request.
 
@@ -243,8 +266,8 @@ lookups cannot complete that obligation.
   30-second cap until success. Each read has a 15-second abort deadline.
   Invalid response shapes and live-journal overflow also require a retry.
 - Hidden, page-cache, and offline suspension abort the read and cancel the
-  timer without dropping the obligation. Resume replaces SSE; its connection
-  marker requests prompt recovery rather than retaining the old backoff.
+  timer without dropping the obligation. Foreground requests prompt recovery
+  rather than retaining the old backoff; resume also replaces SSE.
 - Route exit cancels work and invalidates late responses. A newer recovery
   signal also prevents an older response from clearing the pending obligation.
 - Successful recovery stops retries. This is not an ongoing polling loop and

@@ -6,7 +6,8 @@ const snapshot = minute => ({ fixtures: fixtures.map(item => item.id === 1
   ? { ...item, clock: { minute, extra: null } } : item) })
 
 export async function testRecovery(engine, name, options, baseUrl,
-  scenarios = ['healthy-stream', 'initial', 'backoff', 'new-signal', 'hidden', 'offline', 'stale', 'replay', 'timeout', 'unmount', 'unmount-inflight']) {
+  scenarios = ['healthy-stream', 'initial', 'backoff', 'new-signal', 'hidden', 'offline', 'stale', 'replay', 'timeout', 'unmount', 'unmount-inflight',
+    'focus', 'resume', 'resume-no-marker', 'freeze', 'foreground-burst', 'foreground-hidden', 'foreground-offline', 'element-focus', 'focus-retry']) {
   const browser = await engine.launch({ headless: true })
   try {
     for (const scenario of scenarios) {
@@ -42,7 +43,7 @@ export async function testRecovery(engine, name, options, baseUrl,
             setTimeout(() => {
               if (this.closed) return
               this.onopen?.()
-              this.onmessage?.({ data: JSON.stringify({ type: 'connected' }) })
+              if (!window.__holdFootyMarker) this.onmessage?.({ data: JSON.stringify({ type: 'connected' }) })
             }, 0)
             this.heartbeat = setInterval(() => {
               if (!this.closed) this.onmessage?.({ data: JSON.stringify({ type: 'heartbeat' }) })
@@ -66,7 +67,7 @@ export async function testRecovery(engine, name, options, baseUrl,
         const ordinal = reads.length + 1
         const failed = (scenario === 'initial' && ordinal === 1) ||
           (scenario === 'backoff' && ordinal >= 2 && ordinal <= 8) ||
-          (['healthy-stream', 'new-signal', 'hidden', 'offline', 'unmount'].includes(scenario) && ordinal === 2)
+          (['healthy-stream', 'new-signal', 'hidden', 'offline', 'unmount', 'focus-retry'].includes(scenario) && ordinal === 2)
         reads.push({ ordinal, failed })
         if ((['stale', 'replay', 'timeout', 'unmount-inflight'].includes(scenario) && ordinal === 2) ||
           (scenario === 'stale' && ordinal === 3)) {
@@ -126,7 +127,64 @@ export async function testRecovery(engine, name, options, baseUrl,
         const navUrl = page.url()
         const initialStreams = (await streams()).length
 
-        if (scenario !== 'initial') {
+        const foreground = ['focus', 'resume', 'resume-no-marker', 'freeze', 'foreground-burst', 'foreground-hidden', 'foreground-offline', 'element-focus', 'focus-retry'].includes(scenario)
+        if (foreground) {
+          if (scenario === 'element-focus') {
+            await fixtureAt(62).focus()
+            await page.evaluate(() => {
+              document.querySelector('button').dispatchEvent(new FocusEvent('focus', { bubbles: true }))
+            })
+            await tick(500)
+            assert.equal(reads.length, 1, 'element focus must not trigger a recovery snapshot')
+            assert.equal((await streams()).length, initialStreams)
+            await fixtureAt(62).waitFor()
+          } else {
+            if (scenario === 'freeze') {
+              await page.evaluate(() => document.dispatchEvent(new Event('freeze')))
+              assert.equal((await streams()).filter(stream => !stream.closed).length, 0)
+            }
+            await page.evaluate(kind => {
+              if (kind === 'foreground-hidden') {
+                Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+              } else if (kind === 'foreground-offline') {
+                Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })
+              }
+              // Deliberately do not send visibilitychange or pageshow. This
+              // is the foreground gap, not the already-covered hide/show path.
+              if (kind === 'resume-no-marker') window.__holdFootyMarker = true
+              if (kind === 'resume' || kind === 'resume-no-marker' || kind === 'freeze') document.dispatchEvent(new Event('resume'))
+              else if (kind === 'foreground-burst') {
+                document.dispatchEvent(new Event('resume'))
+                window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+                window.dispatchEvent(new Event('online'))
+                window.dispatchEvent(new FocusEvent('focus'))
+              } else window.dispatchEvent(new FocusEvent('focus'))
+            }, scenario)
+            const failure = scenario === 'focus-retry' ? failedRead() : null
+            await tick(300)
+            if (['foreground-hidden', 'foreground-offline'].includes(scenario)) {
+              assert.equal(reads.length, 1, 'hidden/offline foreground signals must not fetch')
+              await fixtureAt(62).waitFor()
+              await page.evaluate(() => {
+                Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+                Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true })
+                window.dispatchEvent(new FocusEvent('focus'))
+              })
+              await tick(300)
+            }
+            if (failure) {
+              await failure
+              await fixtureAt(62).waitFor()
+              await tick(1000)
+            }
+            await fixtureAt(75).waitFor()
+            assert.equal(reads.length, scenario === 'focus-retry' ? 3 : 2,
+              'foreground must acquire one authoritative snapshot without a match update')
+            const replacesStream = ['resume', 'resume-no-marker', 'freeze', 'foreground-burst'].includes(scenario)
+            assert.equal((await streams()).length, initialStreams + (replacesStream ? 1 : 0),
+              'only an actual resume/restore replaces SSE; focus retains the healthy stream')
+          }
+        } else if (scenario !== 'initial') {
           const failure = ['healthy-stream', 'backoff', 'new-signal', 'hidden', 'offline', 'unmount'].includes(scenario) ? failedRead() : null
           if (scenario === 'stale' || scenario === 'unmount-inflight') await page.evaluate(() => { window.__ignoreSnapshotAbort = true })
           await wake()
@@ -239,6 +297,10 @@ export async function testRecovery(engine, name, options, baseUrl,
             held.get(2)()
             await page.waitForFunction(() => window.__snapshotReads[1].settled)
           }
+          await page.evaluate(() => {
+            window.dispatchEvent(new FocusEvent('focus'))
+            document.dispatchEvent(new Event('resume'))
+          })
           await tick(40_000)
           assert.equal(reads.length, 2, 'route exit must not leave a retry or late-read recovery behind')
           assert.equal((await streams()).filter(stream => !stream.closed).length, 0)

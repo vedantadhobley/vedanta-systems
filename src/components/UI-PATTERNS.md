@@ -109,6 +109,13 @@ If you only have a single icon (no line/fill pair), don't use `.nav-btn`. Use a 
 
 ## Found Footy fixture headers
 
+**Source correction (2026-10-10), not deployed:** a competition containing any
+displayed fixture with backend-owned `round_kind: final` stays locked open,
+even when a third-place match is in the same group. The section header is not
+a toggle; individual fixture/event expansion is unchanged. This replaces the
+old requirement that every displayed fixture be a final. Accordion policy
+belongs here; football classification remains in Found Footy.
+
 The header keeps two independent rows in grouped and search views:
 
 - Team names/score on the first row, with discovery/search indicators and the

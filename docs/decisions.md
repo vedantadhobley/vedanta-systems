@@ -1229,3 +1229,44 @@ bundle; physical-phone acceptance remains separate. The
 [release record](../deploy/releases/2026-10-09-calendar-retry.md) owns exact
 images, verification, and rollback; do not edit the earlier dated status into
 a claim that production was already fixed then.
+
+## 2026-10-10 — lock a competition open when any displayed fixture is a final
+
+Use producer-owned `league.round_kind: final` to lock the selected-date
+competition section open. The previous all-fixtures-must-be-finals rule hid a
+final when its competition also had a third-place match that day. Any final
+now locks the whole section open; its individual fixtures and events still
+use normal disclosure. Keep the simple rule without match-count thresholds,
+separate final groups, or an auto-open-but-collapsible mode. Revisit if a larger
+mixed schedule creates an observed UX problem.
+
+Found Footy owns round classification. This site's accordion behavior is
+frontend presentation policy, not a new producer contract field. Source only;
+production deployment is a separate approved step. See the
+[consumer contract](./found-footy-live-data.md#fixture-contract).
+
+## 2026-10-10 — reconcile on foreground even without visibility change
+
+The deployed provider listens for visibility, page-cache, and network events
+but misses window-focus/document-resume returns without visibilitychange.
+Add those signals to the existing coordinator; do not create a new connection
+framework. Document freeze suspends work. Resume/restore replaces SSE and
+requests a snapshot directly. Window focus also requests a snapshot but keeps
+an existing healthy stream. Focus on an input/button is not a foreground
+signal. Hidden/offline suppression, capped retry, abort/generation protection,
+live replay, selected-date preservation, and route-exit disposal still apply.
+
+Do not wait for a new match message or connection marker to request foreground
+data. A later SSE connection marker still reconciles after registration and
+may supersede the earlier read. Source only; this addresses the reported gap,
+not proof of which lifecycle signals a physical installed app emits. See
+[snapshot recovery](./found-footy-live-data.md#snapshot-and-recovery) and
+[the browser regressions](../tests/found-footy-connectivity/README.md).
+
+Source/dev acceptance passes in desktop Chromium and mobile-sized WebKit for
+final/third-place disclosure, focus-only snapshot recovery, resume without a
+connection marker, freeze, coalesced foreground signals, hidden/offline
+suppression, element-focus exclusion, failed-read retry, and listener cleanup.
+The full calendar/retry suite, type-check, focused consumer tests, and
+production asset build also pass. This does not prove physical installed-app
+event delivery; deployment and that device check remain separate steps.
