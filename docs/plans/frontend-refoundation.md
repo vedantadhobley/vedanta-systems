@@ -146,7 +146,14 @@ reconciliation. This includes:
 - `pageshow`, including back-forward cache restoration;
 - browser `online` after an offline period;
 - SSE reopening after a disconnect; and
-- resuming a stream paused for a local UI reason.
+- returning through document resume or window focus, even without a visibility
+  change.
+
+Window focus and document resume also request a snapshot without requiring a
+visibility change. Focus keeps a healthy existing stream; freeze suspends it,
+and resume replaces it. Element focus is not a foreground signal. These
+corrections deployed in frontend `dd2775b` on October 10; see
+[the rollout record](../../deploy/releases/2026-10-10-foreground-finals.md).
 
 The stream may then carry later hints. Reopening an `EventSource` without a
 snapshot is insufficient because neither the browser nor the BFF guarantees

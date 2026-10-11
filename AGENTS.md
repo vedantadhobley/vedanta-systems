@@ -151,14 +151,15 @@ Pattern A vs B is the central architectural call here — see
 
 ## Active state
 
-- **Found Footy foreground and finals corrections in source (2026-10-10), not
-  deployed**: window focus requests a snapshot even when visibility did not
-  change; freeze/resume uses the existing suspension/recovery coordinator.
+- **Found Footy foreground and finals corrections deployed (2026-10-10)**:
+  frontend `dd2775b` requests a snapshot on window focus even when visibility
+  did not change; freeze/resume uses the existing suspension/recovery coordinator.
   Any displayed fixture with producer-owned `round_kind: final` locks its
   competition open, including a same-day third-place match. No backend or
-  schema changes. Source/dev Chromium and mobile-WebKit acceptance passes;
-  physical installed-app validation remains separate. See
-  [the live-data contract](./docs/found-footy-live-data.md#snapshot-and-recovery).
+  schema changes. Source/dev and public Chromium/mobile-WebKit acceptance
+  passes, including real-SSE/REST recovery. Physical installed-app validation
+  remains separate. See
+  [the rollout record](./deploy/releases/2026-10-10-foreground-finals.md).
 - **Found Footy calendar selection deployed (2026-10-09)**: frontend
   `c2807d5` includes `7b49672`. Selected date and reactive today are separate.
   Midnight/wake refresh the marker and data without advancing selection or

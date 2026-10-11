@@ -474,3 +474,10 @@ health checks.
 Frontend `c2807d5` deploys calendar correction `7b49672` and FF-105 retry.
 See [the release record](./releases/2026-10-09-calendar-retry.md) for exact
 images, validation, scope, and rollback. The API and producer are unchanged.
+
+## 14. Foreground recovery and finals rollout — 2026-10-10
+
+Frontend `dd2775b` adds focus/resume snapshot recovery and locks competitions
+open when any displayed fixture is a backend-labelled final. See
+[the release record](./releases/2026-10-10-foreground-finals.md) for exact
+images, validation, scope, and rollback. The API and producer are unchanged.

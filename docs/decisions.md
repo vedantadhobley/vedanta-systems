@@ -1270,3 +1270,10 @@ suppression, element-focus exclusion, failed-read retry, and listener cleanup.
 The full calendar/retry suite, type-check, focused consumer tests, and
 production asset build also pass. This does not prove physical installed-app
 event delivery; deployment and that device check remain separate steps.
+
+Deployment follow-up: frontend `dd2775b` is live. Public lifecycle, finals,
+calendar, and recovery acceptance passes in Chromium and mobile-sized WebKit,
+including real-SSE/REST retries. Two test-startup races were corrected without
+changing deployed runtime code. The API and producer are unchanged; physical
+installed-app acceptance remains open. Exact artifacts, the test-run breakdown,
+and rollback are in [the release record](../deploy/releases/2026-10-10-foreground-finals.md).

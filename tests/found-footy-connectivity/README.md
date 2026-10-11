@@ -24,6 +24,13 @@ responses, and stream delivery. Desktop Chromium and mobile-sized WebKit cover:
   Back/Forward, and local video overlay behavior; and
 - ordinary reload versus explicit historical/retained-share reload and recovery.
 
+Recovery scenarios wait for native initial `pageshow` and provider stream
+registration before advancing the controlled clock and recording their
+interaction baseline. This excludes late page-load recovery and ensures React
+has registered its initial snapshot timer. A late page-load recovery must not
+be attributed to input/button focus. Failures include lifecycle signals
+alongside snapshot diagnostics.
+
 The FF-105 scenarios also control clock, REST responses, and stream delivery.
 Desktop Chromium and mobile-sized WebKit cover:
 
@@ -53,8 +60,10 @@ The October 10 source regressions additionally cover:
 
 These foreground/finals corrections passed the complete source/dev suite in
 desktop Chromium and mobile-sized WebKit on October 10. Type-checking, focused
-consumer tests, and the production asset build also passed. They are not
-deployed. The browser checks use synthetic lifecycle signals; actual
+consumer tests, and the production image build also passed. Frontend `dd2775b`
+is deployed; the public acceptance matrix passes in both engines. See
+[the rollout record](../../deploy/releases/2026-10-10-foreground-finals.md).
+The browser checks use synthetic lifecycle signals; actual
 installed-app iPhone behavior remains a separate acceptance step. Event targets follow the
 [Chrome lifecycle documentation](https://developer.chrome.com/docs/web-platform/page-lifecycle-api)
 and [window-focus documentation](https://developer.mozilla.org/en-US/docs/Web/API/Window/focus_event).
@@ -101,6 +110,15 @@ The complete suite and real-SSE/REST recovery check passed against deployed
 `c2807d5` on October 9 in desktop Chromium and mobile-sized WebKit. The
 [release record](../../deploy/releases/2026-10-09-calendar-retry.md) owns public
 verification and physical-device follow-ups.
+
+The October 10 public matrix passes against `dd2775b` in both engines:
+lifecycle/finals/calendar cases passed through the complete-suite runner;
+all recovery cases passed in separate per-engine runs after correcting the
+startup races described above. Real-SSE/REST recovery also passed against
+`/assets/index-CCXRCPZ0.js`. The
+[foreground/finals release record](../../deploy/releases/2026-10-10-foreground-finals.md)
+records the initial harness failures, final verification, and physical-device
+follow-up. No production runtime change followed deployment.
 
 The 2026-09-18 production rollout ran the same suite against the public
 `46b8e4c` bundle and real production SSE endpoint, while retaining the

@@ -23,6 +23,15 @@ export async function testRecovery(engine, name, options, baseUrl,
         window.__footyStreams = []
         window.__snapshotReads = []
         window.__snapshotDiagnostics = []
+        window.__footyLifecycle = []
+        window.__initialFootyPageShown = new Promise(resolve => {
+          window.addEventListener('pageshow', () => resolve(), { once: true })
+        })
+        for (const type of ['pageshow', 'pagehide', 'focus', 'online', 'offline']) {
+          window.addEventListener(type, event => window.__footyLifecycle.push({
+            type, at: Date.now(), target: event.target === window ? 'window' : 'element', trusted: event.isTrusted,
+          }))
+        }
         const debug = console.debug.bind(console)
         console.debug = (tag, entry, ...rest) => {
           if (tag === '[FootyLive]' && entry.stage === 'snapshot') window.__snapshotDiagnostics.push(entry)
@@ -113,6 +122,13 @@ export async function testRecovery(engine, name, options, baseUrl,
         url.searchParams.set('d', selectedDate)
         const initialFailure = scenario === 'initial' ? failedRead() : null
         await page.goto(url.href, { waitUntil: 'domcontentloaded' })
+        // Production assets may finish loading after DOMContentLoaded. Drain
+        // the real initial pageshow before measuring a deliberate interaction;
+        // its valid recovery must not be mistaken for element-focus recovery.
+        await page.evaluate(() => window.__initialFootyPageShown)
+        // React's effects can run after page load. Ensure the provider has
+        // registered its stream and snapshot timer before advancing the clock.
+        await page.waitForFunction(() => window.__footyStreams.length > 0, null, { timeout: 20_000 })
         await tick(500)
         if (initialFailure) {
           await initialFailure
@@ -322,6 +338,7 @@ export async function testRecovery(engine, name, options, baseUrl,
           name, scenario, error: error.message, url: page.url(), reads, errors,
           text: (await page.locator('body').innerText().catch(() => '')).slice(0, 1600),
           diagnostics: await page.evaluate(() => window.__snapshotDiagnostics),
+          lifecycle: await page.evaluate(() => window.__footyLifecycle),
           fetches: await page.evaluate(() => window.__snapshotReads), streams: await streams(),
         }))
         throw error

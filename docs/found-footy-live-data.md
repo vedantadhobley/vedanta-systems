@@ -11,12 +11,13 @@ recovery pass in desktop Chromium and mobile-sized WebKit. The BFF and producer
 are unchanged; physical-phone acceptance remains separate. See
 [the rollout record](../deploy/releases/2026-10-09-calendar-retry.md).
 
-**Source follow-up (2026-10-10), not deployed:** foreground recovery now also
+**Foreground/finals release (2026-10-10), deployed as `dd2775b`:** recovery also
 handles window focus and document freeze/resume. It requests a snapshot
 directly, including when no visibility change or new SSE marker arrives.
 Competition sections lock open when any displayed fixture is a final.
-Source/dev acceptance passes in Chromium and mobile-sized WebKit; physical
-installed-app acceptance is still separate.
+Source/dev and public acceptance pass in Chromium and mobile-sized WebKit,
+including real-SSE/REST recovery. Physical installed-app acceptance remains
+separate. See [the rollout record](../deploy/releases/2026-10-10-foreground-finals.md).
 
 **Release state (2026-09-08):** FF-085/FF-086 is **deployed, validating**.
 The coordinated rollout used consumer `ca1f8e5`, Found Footy `3723ce2`
