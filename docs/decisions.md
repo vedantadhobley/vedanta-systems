@@ -1306,3 +1306,9 @@ Chromium and mobile-sized WebKit, including URL cleanup, scroll/disclosure
 preservation, retained-target recovery, clean reload, Back/Forward, midnight,
 and the existing snapshot-retry/foreground matrix. No production deployment,
 upstream push, backend change, or physical-device acceptance occurred.
+
+Deployment follow-up: frontend `b3a2673` is live. Public Chromium/mobile-WebKit
+URL cleanup, retained-context recovery, scroll/disclosure, Back/Forward, and
+reload checks pass. API/producer/NATS identities are unchanged; no backend or
+schema changed. Exact artifacts and rollback are recorded in
+[the release record](../deploy/releases/2026-10-15-video-url-cleanup.md).

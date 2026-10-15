@@ -151,6 +151,12 @@ Pattern A vs B is the central architectural call here — see
 
 ## Active state
 
+- **Found Footy video URL cleanup deployed (2026-10-15)**: frontend
+  `b3a2673` removes `v` and `s` on player dismissal without navigation,
+  preserving date, disclosure, scroll, retained source context, and SSE.
+  Public Chromium/mobile-WebKit URL/history checks pass; clean reload no
+  longer reopens the clip. API and producer are unchanged. See
+  [the rollout record](./deploy/releases/2026-10-15-video-url-cleanup.md).
 - **Found Footy foreground and finals corrections deployed (2026-10-10)**:
   frontend `dd2775b` requests a snapshot on window focus even when visibility
   did not change; freeze/resume uses the existing suspension/recovery coordinator.

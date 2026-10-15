@@ -42,13 +42,16 @@ it is not a btop prerequisite.
 These are production behavior defects. Fix them independently of the paused
 visual redesign.
 
-- [x] Clear video URL parameters on player dismissal (October 15, source only).
+- [x] Clear video URL parameters on player dismissal (October 15, deployed).
   Reflect the selected-date URL without navigation; preserve Router metadata,
   history length, scroll, disclosure, retained source context, and SSE. Reload
   or Back/Forward restoration must not reopen the dismissed player. See
   [media entry and dismissal](./found-footy-media.md#delivery-and-entry-paths).
-- [ ] Deploy the October 15 URL cleanup with a frontend-only release after
-  approval, then verify public local/shared dismissal and clean reload.
+- [x] Deploy the October 15 URL cleanup with a frontend-only release.
+  Public Chromium/mobile-WebKit local/shared dismissal, recovery, history,
+  scroll/disclosure preservation, and clean reload pass. API and producer
+  are unchanged. See
+  [the release record](../deploy/releases/2026-10-15-video-url-cleanup.md).
 - [x] Consume Found Footy's backend-owned fixture presentation. Processing
   `state` remains separate data; `presentation_state` alone owns playing,
   finished, upcoming, and deferred grouping. Provider status codes remain
