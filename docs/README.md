@@ -2,6 +2,12 @@
 
 Use this index to route project work before searching the full docs tree.
 
+Topic docs own current behavior. The implementation plan owns migration order;
+TODO owns unfinished work. Decisions explain why, and release records preserve
+deployment evidence and rollback. Dated audits/archives describe their recorded
+time, not current status. Link to an owner instead of copying its rules into
+another status summary.
+
 - [Architecture](./architecture.md) — request paths, service boundaries,
   networks, and project integration patterns.
 - [btop integration](./btop.md) — legacy and target deployment, private
@@ -15,8 +21,8 @@ Use this index to route project work before searching the full docs tree.
   supervision, queue-free consumption, and bounded fault acceptance.
 - [btop production cutover](./btop-production.md) — approved retirement of the
   legacy path, release verification, and verified nested-source archive recovery.
-- [Decisions](./decisions.md) — append-only record of choices that have
-  landed and should not be silently revisited.
+- [Decisions](./decisions.md) — current append-only rationale log, with
+  [earlier records](./decisions/README.md) preserved by period.
 - [Design language](./design.md) — living visual brief, confirmed product
   requirements, working directions, references, and open questions.
 - [Interface design system](./design-system.md) — working two-plane contract
@@ -51,6 +57,10 @@ Use this index to route project work before searching the full docs tree.
   scattering, bloom, persistence, React integration, and candidate GPU
   renderers for the rear data plane.
 - [Todo](./todo.md) — active work, deferred cleanup, and unresolved choices.
+- [Documentation history](./history/README.md) — completed checklist evidence
+  and dated observations removed from the active backlog.
+- [Release records](../deploy/releases/README.md) — deployed identities,
+  verification limits, and rollback; the latest recorded frontend is indexed here.
 - [Deployment notes](../deploy/INFRA-NOTES.md) — this project's ingress,
   environment, bring-up, and verification pointers.
 - [Component UI patterns](../src/components/UI-PATTERNS.md) — current reusable

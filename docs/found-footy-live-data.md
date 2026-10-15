@@ -5,34 +5,9 @@ visibility and navigation policy live in
 [timezone-aware fixture scoping](./found-footy-timezone.md). Found Footy's
 producer contract is authoritative in its `docs/api.md`.
 
-**Frontend recovery release (2026-10-09):** `c2807d5` deploys the selected-date
-correction and FF-105 retry. Public calendar/retry acceptance and real-SSE/REST
-recovery pass in desktop Chromium and mobile-sized WebKit. The BFF and producer
-are unchanged; physical-phone acceptance remains separate. See
-[the rollout record](../deploy/releases/2026-10-09-calendar-retry.md).
-
-**Foreground/finals release (2026-10-10), deployed as `dd2775b`:** recovery also
-handles window focus and document freeze/resume. It requests a snapshot
-directly, including when no visibility change or new SSE marker arrives.
-Competition sections lock open when any displayed fixture is a final.
-Source/dev and public acceptance pass in Chromium and mobile-sized WebKit,
-including real-SSE/REST recovery. Physical installed-app acceptance remains
-separate. See [the rollout record](../deploy/releases/2026-10-10-foreground-finals.md).
-
-**Release state (2026-09-08):** FF-085/FF-086 is **deployed, validating**.
-The coordinated rollout used consumer `ca1f8e5`, Found Footy `3723ce2`
-(includes producer `dbc2a76`), and shared schemas `fcfb28f`. Only `event.update`
-is routed; there is no dual-subject listener. Deployment and connection checks passed, while
-natural event-to-React acceptance remains open. See
-[post-rollout verification](#post-rollout-verification) and
-[the coordinated release gate](#coordinated-release-gate).
-
-**Presentation-contract rollout (2026-09-18):** Found Footy deployed
-`d256c7e`, including additive producer commits `921e187` and `41b7d5e`.
-Vedanta Systems consumer `64dd22e` deployed support for that contract
-directly. Existing tabs still need one reload because reconnecting replaces
-data but cannot replace an already-loaded JavaScript bundle. See the
-[deployment record](../deploy/INFRA-NOTES.md#9-found-footy-public-presentation-consumer-rollout--2026-09-18).
+Deployment identities and dated verification live in the
+[release records](../deploy/releases/README.md). Unfinished acceptance and
+follow-up work live in the [active TODO](./todo.md).
 
 ## System path
 
@@ -313,12 +288,14 @@ retroactively prove which hop failed.
 
 ## Coordinated release gate
 
+This gate applies to a breaking producer/consumer wire-contract cutover, not
+an ordinary frontend-only fix. Dated FF-085/FF-086 rollout evidence is in its
+[release record](../deploy/releases/2026-09-08-event-update.md).
+
 1. Before deployment, the backend owner must verify **zero active discovery
    workflows** and record the check time. Recheck if the release is delayed.
    A quiet fixture window alone is not this check.
 2. Stage the exact producer, BFF, frontend, and schema commits together.
-   Producer `3723ce2` corrected its earlier transitional-listener guidance;
-   both sides now document the coordinated hard cutover.
 3. Coordinate producer workers/API and this frontend/API release in that
    window. No temporary dual-subject route exists. A quiet window limits
    exposure; it does not make mixed versions compatible.
@@ -357,38 +334,12 @@ uses the normal dev frontend and real BFF SSE endpoint with a controlled public
 fixture snapshot. It proves one connection across date/video interactions and
 one snapshot after a coalesced wake burst in Chromium and mobile-sized WebKit.
 
-**Pre-deployment verification (2026-09-08):** all 38 focused tests passed in the
-isolated NATS gate, with no skipped tests. Type-check, both production image
-builds, and the API-image router smoke test passed. Changed-file ESLint has no
-errors and retains the provider's pre-existing Fast Refresh warning. Existing
-Node/dependency and bundle-size warnings remain in the audit backlog. At that
-point no deployment or natural browser-session acceptance had occurred.
-
 ### Post-rollout verification
 
-The independent read-only check on 2026-09-08 confirmed:
-
-- Both Found Footy workers, API, and Twitter reported the full `3723ce2`
-  release identity; all four application containers had zero restarts.
-- All 27 deployed BFF source files and dependency manifests checked matched
-  `ca1f8e5`. Running frontend/BFF image IDs matched the release record.
-- Public browser HTML served `index-ivFie9qv.js`. Its bytes matched the running
-  frontend container; it contained `event_update` and no `event_video` path.
-- Public health and fixture REST returned HTTP 200; all returned fixtures
-  passed the root presentation-shape check.
-- NATS connection `1320` subscribed to `found-footy.prod.>` with zero pending
-  bytes. Public SSE delivered `connected`, healthy state, a heartbeat, and
-  fresh connection/health messages after closing and reopening the request.
-
-At that check NATS had delivered no messages to the new BFF connection, so
-this is deployment and connection evidence, not proof of a natural event
-changing React state. Clip changes and no-candidate completion must still be
-traced through browser application. No synthetic production events were sent.
-The backend release record reports no migration or manual data repairs;
-this independent check did not audit database mutation history.
-
-Existing browser tabs must load the new bundle. Keep FF-085/FF-086 validating
-until the natural event acceptance passes.
+The September 8 pre/post-rollout evidence is preserved in the
+[event-update release record](../deploy/releases/2026-09-08-event-update.md).
+Natural event-to-browser validation remains an open task; deployment health
+alone does not close it.
 
 ## Selected date and current day
 
@@ -414,11 +365,9 @@ Historical entries use `d=YYYY-MM-DD`, while the canonical today route omits
 reapplying it every time today changes. Local clip URL reflection remains an
 overlay operation, not route navigation.
 
-Player dismissal likewise reflects the selected-date URL without navigation,
-removing `v` and `s`. It keeps disclosure, scroll, the mounted source's retained
-target, and stream ownership unchanged. A subsequent reload/history restoration
-reads the clean date URL and does not resolve or play the old share. See
-[media entry and dismissal](./found-footy-media.md#delivery-and-entry-paths).
+The [media entry/dismissal contract](./found-footy-media.md#delivery-and-entry-paths)
+owns overlay URL reflection and retained source context. These actions do not
+change stream ownership or calendar selection.
 
 Wake recovery must continue taking an authoritative snapshot. The BFF writes
 its `connected` marker immediately after registering the new stream, before
@@ -427,25 +376,15 @@ with a 250-millisecond coalescing delay; it does not wait for the next fixture
 event or heartbeat. The silent-stream watchdog remains a fallback when normal
 browser lifecycle recovery is missed.
 
-**Release status:** deployed on October 9 in frontend `c2807d5`.
-It supersedes the previous live/pinned automatic-advancement policy. The
+This supersedes the previous live/pinned automatic-advancement policy. The
 [browser acceptance suite](../tests/found-footy-connectivity/README.md) owns
 midnight, wake, marker, carryover, disclosure, history, and shared-target
-coverage. The [FF-105 retry correction](#ff-105--retry-failed-recovery-snapshots)
-is deployed in the same release.
+coverage. Deployment evidence lives in the
+[release records](../deploy/releases/README.md).
 
 ## Remaining re-foundation work
 
-FF-077 fixes the data contract, targeted delivery, request ordering, carryover,
-and recovery triggers. The broader frontend re-foundation still
-owns:
-
-- exposing freshness separately from transport health in the visible UI;
-- physical-phone wake/recovery acceptance;
-- aborting superseded search requests;
-- resolving the next-match-day staging cutoff; and
-- the accessible interaction/component migration.
-
-Those items remain in the
-[frontend re-foundation plan](./plans/frontend-refoundation.md) and
-[project todo](./todo.md).
+The [active TODO](./todo.md#now--found-footy-presentation-and-media-correctness)
+owns unfinished search, freshness, timezone, and physical-device work. The
+[frontend re-foundation plan](./plans/frontend-refoundation.md) owns migration
+order. This document specifies the live-data behavior, not a duplicate backlog.

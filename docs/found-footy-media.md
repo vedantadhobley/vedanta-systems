@@ -142,6 +142,7 @@ Found Footy's API:
 {
   "found": true,
   "eventId": "00000000-0000-0000-0000-000000000000",
+  "date": "2026-08-14",
   "kickoff": "2026-08-14T16:00:00Z",
   "fixture": { "id": 123, "events": [] },
   "media": {
@@ -166,27 +167,15 @@ football meaning. It omits `og:video` for removed or unknown media while
 retaining event-specific page metadata. nginx routes crawlers to that renderer;
 dev tests call its API route directly because dev has no nginx.
 
-This consolidation is deployed as of 2026-09-27; see
-[the rollout record](../deploy/INFRA-NOTES.md#12-og-card-consolidation-rollout--2026-09-27).
-The earlier release record below describes the prior standalone-process repair.
-
-Production frontend `6ff32fd` repaired the crawler consumer after the direct
-presentation cutover. Live verification covered an available share, a removed
-historical share, and a two-byte `206 Partial Content` request through the
-advertised public video URL. The deployment record is in
-[the infrastructure notes](../deploy/INFRA-NOTES.md#11-found-footy-social-card-repair--2026-09-19).
+Card repair/consolidation and player-dismissal deployment evidence live in the
+[release records](../deploy/releases/README.md). This document owns behavior,
+not a second release ledger.
 
 ## Required interaction contract
 
 - Every clip starts muted, inline, and requests autoplay at element
   initialization.
-- Opening a local clip changes only modal state and its shareable URL. It does
-  not change competition, fixture, or event disclosure or document position.
-- Local URL reflection is not navigation. Direct entry, reload, and history
-  restoration are navigation and must reconstruct retained context.
-- Player dismissal reflects a clean selected-date URL without navigation.
-  It preserves source disclosure, retained context, and scroll; a subsequent
-  reload does not reopen the player or resolve its old event.
+- Overlay entry/dismissal follows the [URL contract above](#delivery-and-entry-paths).
 - Native controls start hidden.
 - A deliberate touch tap reveals controls on mobile. Actual mouse movement
   reveals them on desktop. Keyboard focus also reveals them.

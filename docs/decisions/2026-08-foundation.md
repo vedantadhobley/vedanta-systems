@@ -1,0 +1,376 @@
+# Decisions — 2026-08-foundation
+
+Historical entries preserved from the original decision log. Statements describe
+their recorded date, not current deployment. See the [decision index](./README.md)
+and the [documentation index](../README.md) for current behavior owners.
+
+## 2026-08-13 — found-footy Pattern B (dev) + the share_id video-URL model
+
+**Context.** The joi rebuild moved inference off the old
+`llama-small.joi`/Qwen endpoint, which killed the Python found-footy
+prod backend's clip validation. Rather than revive Python, we started
+consuming the **Go rebuild** in dev — a "minimal-first" slice: fixtures
+rendering from the Go read API (`found-footy-dev-api:8081`, REST at
+`/api/v1/*`) with **no frontend changes**, so we don't burn effort on
+UI that's getting redesigned anyway.
+
+**Decision.** `src/server/routes/found-footy.ts` becomes a **Pattern B
+translation shim**: it calls the Go read API and reshapes the flat+nested
+Go DTOs back into the legacy Mongo-shaped `Fixture` the current frontend
+expects. All the change lives in the BFF; the frontend + `src/types/found-footy.ts`
+are untouched. Config flips from `{mongoUri, minio}` → `{apiUrl}`
+(`FOUND_FOOTY_API_URL`). Search is stubbed, `/dates` synthesized from the
+Go window, and the SSE `/stream` is kept alive but **not** yet fed by NATS
+(the NATS→SSE coalescing bridge is the next layer).
+
+**The share_id video-URL model (the new "url sharing").** Video serving
+changes shape:
+
+- **Old:** MinIO object paths, byte-proxied at `/api/found-footy/video/:bucket/*`.
+- **New:** found-footy mints a stable **`share_id`** (`s_<12hex>`) per public
+  clip. The browser hits `/api/found-footy/video/:shareId`; vs-api calls
+  `{go-api}/api/v1/videos/:shareId`, follows the **302 → presigned Garage URL**,
+  and streams the bytes back same-origin (Range-forwarded — Garage isn't
+  browser-reachable, so vs-api stays in the byte path; this is also what prod
+  will need).
+- **Shares are stable across replacement.** When a better clip supersedes an
+  older one, the `share_id` keeps resolving — found-footy walks the supersede
+  chain to the current live asset — so a shared link never 404s, it *upgrades*
+  to the better clip. A VAR-removed clip resolves **410**; a never-minted id
+  **404**. The shareable unit is the `share_id`, not the object path.
+
+**Consequences.**
+
+- Placeholders until they land found-footy-side (approved handoff, sequenced
+  behind their cutover + DB rebuild): `assist` (forward-only, no backfill),
+  event lifecycle `phase` (+`debounce_count`), `event.rank_recalculated`
+  emit + `share_id`, and a grace-TTL on superseded bytes. Logos and HT/ET/pen
+  score breakdown are dropped (mono redesign won't show them).
+- **Prod stays Pattern A** (Python + Mongo/MinIO) — do NOT flip found-footy
+  prod to Go before the BFF NATS subscriber + this shim are proven, or the
+  public site's footy page goes dark.
+- Next layers on this shim: the NATS→SSE coalescing bridge, then real
+  `/dates`/`/search` synthesis, then slot in `phase`/`assist` when found-footy
+  ships them.
+- **Networking:** Garage joins `luv-{env}` — the shared cross-project network,
+  same as every other consumable backend (spin-cycle/long-exposure postgres,
+  found-footy's Go api). vs reaches Garage there; the `garage:3900` presign host
+  resolves over `luv-dev`. (Briefly hacked around this by joining found-footy's
+  private net — reverted; that's the coupling `luv-{env}` exists to prevent.)
+  **Prod follow-up:** add `luv-prod` to the prod Garage service when Go prod deploys.
+
+---
+
+## 2026-08-15 — found-footy prod cutover to Pattern B (Go API + NATS + Garage)
+
+**Context.** The 2026-08-13 shim proved out in dev — fixtures, search, assist,
+`phase`, download, share_id, and the NATS→SSE bridge all consuming the found-footy
+Go read API. found-footy then stood up its Go **prod** stack (`found-footy-prod-api`,
+`found-footy-prod-garage`, workers), clearing the "don't flip prod before Go prod is
+up, or the footy page goes dark" gate from the 2026-08-13 entry.
+
+**Decision.** Flip `vedanta-systems-prod` to Pattern B. The prod api env swaps the
+direct Mongo/MinIO config for `FOUND_FOOTY_API_URL=http://found-footy-prod-api:8081`
++ `NATS_URL=nats://nats:4222`; `NODE_ENV=production` scopes the NATS subscription to
+`found-footy.prod.>` (one shared broker serves both envs, so subjects carry an env
+token — `found-footy.<env>.<domain>.<event>`). Redeployed with
+`docker compose -f docker-compose.yml up -d --build`.
+
+**Consequences.**
+
+- Prod's footy page is now the same shim path proven in dev: Go REST → reshape,
+  NATS live feed, share_id video re-proxy. Direct Mongo/MinIO reads are gone; that
+  env is removed from the prod api service.
+- **Garage on `luv-prod` is load-bearing** and was the last blocker. The video path
+  follows the Go API's 302 to a presigned `garage:3900` URL, which only resolves if
+  `found-footy-prod-garage` is aliased `garage` on `luv-prod`. The pre-deploy gate
+  caught it (`garage:3900` was "bad address" from vs-prod-api); found-footy added
+  `luv-prod` to the prod Garage service and it cleared. Before any future prod Garage
+  change, check `docker network inspect luv-prod | grep garage`.
+- NATS broker is **open mode** (no creds) — env isolation is by subject, not account.
+  If accounts/creds land later, the prod api needs a `vedanta-systems` creds file;
+  until then, none.
+- Verified live at cutover: public `200`, shim health `healthy`, fixtures from Go
+  prod, NATS bridge connected. First real clip end-to-end (share_id → 302 → garage →
+  bytes) is pending prod's first minted clip; the path is confirmed reachable.
+
+---
+
+## 2026-08-16 — Keep the GitHub contribution credential behind the BFF
+
+**Context.** The contribution graph called GitHub GraphQL directly from the
+browser with `VITE_GITHUB_TOKEN`. Vite embedded the fine-grained PAT in the
+production JavaScript, where any visitor could retrieve it. The exposed token
+was revoked. The animation also fetched GraphQL at the start of every wave, so
+each visitor multiplied upstream traffic.
+
+**Decision.** Move contribution retrieval to
+`GET /api/github/contributions` in vs-api. The route is fixed to
+`vedantadhobley`, authenticates with a server-only `GITHUB_TOKEN`, projects
+the response to date/count/level, caches it for 15 minutes, coalesces concurrent
+refreshes, and serves stale data after an upstream failure. The token is a
+classic PAT with only `read:user` so the calendar includes publicized private
+counts without repository-content or write access. The browser refreshes the
+BFF independently of its decorative wave. Production source maps are no longer
+published.
+
+**Consequences.**
+
+- GitHub credentials belong only in the API service's gitignored `.env`; a
+  secret must never use the `VITE_` prefix or enter a frontend build argument.
+- The public endpoint exposes only the same aggregate calendar counts already
+  visible on the public GitHub profile. It cannot select another user or proxy
+  arbitrary GraphQL.
+- Token rotation requires replacing `GITHUB_TOKEN` and recreating the API
+  container. The frontend does not need rebuilding for token-only rotation.
+- A page view no longer consumes GitHub rate limit per animation cycle; all
+  visitors share the API cache.
+
+---
+
+## 2026-08-18 — Keep video controls custom and recover failed autoplay
+
+**Context.** The found-footy modal made one post-mount `video.play()` attempt
+after setting `muted` in an effect, then discarded any rejection. Chrome on
+Ubuntu and Windows intermittently entered a frozen playing state. Chrome and
+Safari on iPhone reproduced it more consistently, including from shared links.
+Users had to press pause and then play to reset the media session. The byte-range
+proxy and the reported MP4 were healthy; both ordinary and shared-link playback
+used the same inherited modal.
+
+**Decision.** The video element declares `autoplay`, `muted`, and `playsinline`
+at initialization. Native controls start hidden and appear after a deliberate
+tap or click on the video; the existing custom unmute button remains available
+before that interaction. The modal proves progress through `playing` and
+`timeupdate`, performs one automatic muted pause/play reset when the timeline
+remains frozen, and then exposes a custom play/retry overlay if playback still
+needs a user gesture.
+
+**Consequences.** Successful autoplay remains visually clean until the user
+asks for controls. Browsers that reject or falsely report playback no longer
+leave an inert player or require an undiscoverable pause/play sequence.
+Playback rejection and media error details remain visible in the console.
+Shared links and ordinary clip clicks follow one recovery contract.
+
+---
+
+## 2026-08-19 — Preserve deliberate pauses in the video watchdog
+
+**Context.** The autoplay recovery watchdog initially treated every stationary
+timeline as stalled. After native controls were revealed, a deliberate pause
+therefore triggered the automatic pause/play recovery four seconds later.
+
+**Decision.** A timeline is eligible for stall recovery only while the media
+element reports that it is playing and is not seeking. Paused and seeking media
+refresh the watchdog baseline without triggering recovery. Rejected autoplay
+still exposes the manual play action, and a browser that reports
+`paused === false` without advancing still receives the one automatic reset.
+
+**Consequences.** Native controls retain normal pause semantics without
+weakening the original false-playing recovery path.
+
+---
+
+## 2026-08-19 — Adapt video controls to the active input modality
+
+**Context.** Native video controls initially stayed hidden until a click or tap.
+That is appropriate for touch, where movement is normally a scroll or gesture,
+but desktop users expect controls to surface as soon as they move a mouse over
+the picture. Classifying an entire device as mobile or desktop would mishandle
+touch-capable laptops and pointer changes during a session.
+
+**Decision.** Reveal native controls on a video `pointermove` only when the
+active pointer reports `pointerType === 'mouse'`. Preserve the deliberate click
+or tap path for all inputs, and reveal the controls when keyboard focus reaches
+the video. Use input capabilities and the current pointer event instead of
+viewport width or user-agent detection for interaction behavior.
+
+**Consequences.** An idle mouse does not reveal controls merely because a modal
+opened beneath it. Actual mouse movement does. Touch scrolling and movement do
+not expose controls, while a deliberate tap still does. Hybrid hardware follows
+the input currently in use.
+
+---
+
+## 2026-08-19 — Re-found the frontend through complete route slices
+
+**Context.** The visual exploration established a useful two-plane material
+model, but two shell-first prototypes failed and the instrument workbench did
+not address the production runtime. The frontend audit then found stale live
+state across day boundaries and SSE gaps, globally mounted project providers,
+unprotected request ordering, structural accessibility faults, and continuous
+render work. These are architecture and component-contract problems, not
+evidence that React is the wrong framework.
+
+**Decision.** Retain React, Vite, and React Router for the first migration.
+Re-found the frontend through complete route slices, beginning with Found
+Footy. Each slice combines route-owned data, REST snapshot plus SSE
+reconciliation, input and accessibility primitives, and the source-owned
+two-plane component system. The current production interface is the behavioral
+baseline until the complete route passes its gates.
+
+shadcn is no longer the target component API, but existing shadcn/Radix-derived
+uses stay until replaced by a proven source-owned primitive. Tailwind remains a
+provisional layout and responsive-composition tool; reassess it after the
+Found Footy slice instead of removing it as preliminary work. Keep the
+component system in this repository until a second real consumer justifies a
+package.
+
+**Consequences.**
+
+- The active plan is `docs/plans/frontend-refoundation.md`. The previous
+  `frontend-redesign.md` is a visual exploration log, not a migration plan.
+- Found Footy correctness work and its visual migration are one vertical slice;
+  neither waits for a global shell rewrite.
+- Project code, providers, requests, and streams move to one lazy route
+  boundary. Only true preferences remain global.
+- Every disconnected-to-live transition reconciles an authoritative REST
+  snapshot before SSE connection is treated as current.
+- No framework upgrade, dependency purge, package extraction, or navigation
+  redesign is implied by this decision.
+
+---
+
+## 2026-08-19 — Add a dormant sequence-aware multi-node btop bridge
+
+**Context.** The current btop path duplicates luv collectors by environment
+and runs joi's btop remotely over SSH from two luv containers. The joi path
+died after joi moved to NixOS and the compute VLAN. The cross-project
+[native-agent decision](../../../../vedanta-dhobley/docs/decisions/2026-08-19-btop-node-agents.md)
+replaces that topology with one local agent per physical node and Core NATS
+fan-in through this BFF.
+
+**Decision.** Add `src/server/routes/btop.ts` as a second, dormant transport
+path. It subscribes to `btop.*.frame`, validates the workspace envelope,
+reconstructs one in-memory frame per node, and serves
+`/api/btop/<node>/{health,stream}` using the browser's existing full/delta
+format. A delta is accepted only when its publisher session matches and its
+sequence is contiguous. A gap marks the node unsynchronized until a full
+frame arrives.
+
+Keep the existing `/api/btop-{luv,joi}` HTTP proxies and all current tile
+configuration during the migration. Do not apply the unfinished two-plane
+visual system as part of the transport work.
+
+**Consequences.** The BFF can consume future native agents without another
+browser protocol rewrite. The new path has no production effect until a tile
+switches to it. The legacy path is removed only after luv and joi prove
+startup, stale-state, reconnect, sequence-gap, and periodic-full recovery.
+The configured node inventory preserves honest offline state for powered-down
+nodes, while frame discovery admits newly deployed nodes. Public requests
+cannot allocate arbitrary node caches. Subscriber credentials can be mounted
+through `BTOP_NATS_CREDS` when the secured compute-interface listener lands.
+
+---
+
+## 2026-08-19 — Route native btop streams through owning control planes
+
+**Context.** The first multi-node design let each node agent publish directly
+to NATS. That bypassed the existing joi and Nexus control-plane boundary and
+would have required exposing NATS plus distributing broker credentials to
+every monitored node.
+
+**Decision.** Each native btop agent exposes private HTTP/SSE on its compute
+network. Its owning control plane consumes and reconstructs that stream,
+assigns the canonical session and sequence, and publishes
+`btop.<node>.frame` through Core NATS. joi-control-plane owns joi;
+nexus-control-plane owns the Nexus workers. The luv path uses the same relay
+contract locally. Agents and browsers never receive NATS credentials.
+
+This supersedes only the publisher boundary in the preceding dormant-bridge
+decision. The subject, envelope, frame schema, BFF reconstruction, sequence-gap
+handling, and same-origin browser SSE remain valid.
+
+**Consequences.** NATS stays on luv's internal service network. Control planes
+can combine transport health with authoritative node lifecycle state, avoid
+reconnecting to intentionally powered-off workers, and force a full frame
+after either upstream-agent or NATS recovery. Node endpoints require private
+compute-network binding and control-plane-only firewall access. The un-deployed
+direct publisher in `broadcast-server.py` is a superseded prototype and must
+be removed before rollout.
+
+---
+
+## 2026-08-22 — Contain the audited public and container boundaries
+
+**Context.** The full-project audit found a development frontend with host
+Docker and SSH access, unrestricted Vite host acceptance, browser-reachable
+refresh hooks protected only by exact nginx paths, plaintext edge HTTP,
+uncapped long-running containers, weak Long Exposure database defaults, and
+two failed joi SSH collectors in permanent restart loops.
+
+**Decision.** The frontend containers join only the project and ingress
+networks; only the BFF joins the cross-project data network. The development
+frontend has no Docker socket or host SSH mount and accepts an explicit
+gitignored hostname allowlist. Caddy redirects edge HTTP and sets the baseline
+response headers. nginx, Vite, and the direct dev-API Caddy route overwrite
+`X-Vedanta-Public: 1`; Express returns 404 for marked requests to internal
+refresh hooks. The obsolete Found Footy webhook is removed because NATS now
+owns its refresh hints. nginx retains a path-family block as an earlier defense.
+
+Every portal container receives a memory, swap, and PID ceiling; Node runtimes
+also receive heap ceilings. The obsolete joi SSH collectors are opt-in through
+the `legacy-joi` profile and remain stopped. Long Exposure credentials are
+required Compose inputs with no checked-in password fallback; the owning
+Long Exposure runtime also fails fast when its events password is absent.
+
+**Consequences.** A normal Compose start cannot silently restore the risky
+development mounts, restart the failed joi collectors, or connect Long
+Exposure through a checked-in fallback. Browser traffic cannot invoke internal
+refresh hooks through any declared ingress path. Credential rotation still
+requires a coordinated database-role update and recreation of every consumer.
+Rewriting the public Git history that contains the revoked PAT remains a
+separate, deliberate recovery operation.
+
+---
+
+## 2026-08-23 — Separate media buffering from playback failure
+
+**Context.** Found Footy's startup watchdog treated four seconds without
+timeline movement after `HAVE_CURRENT_DATA` as a stalled player. That state is
+also ordinary buffering, so the application could interrupt a healthy stream
+with pause/play and then cover native playback with a misleading **Play
+video** action. Global `touch-action: pan-y` and a page-level iOS `pagehide`
+handler also interfered with browser ownership of native media.
+
+**Decision.** Keep muted inline autoplay and one startup-only false-playing
+recovery. Require future buffered media, a non-loading network, no seek, no
+observed timeline progress, and hidden native controls before that recovery is
+eligible. A rejected `play()` exposes **Play video**; a media element error
+exposes **Retry video**; buffering exposes neither. Once controls appear, the
+browser owns play, pause, and seek. Remove the global touch-action restriction
+and the page-level code that cleared video sources. Synchronize custom mute
+state from native `volumechange`.
+
+**Consequences.** Normal startup delay and mid-play buffering no longer cause
+an application reset or recovery overlay. The old Safari false-playing case
+still has one automatic reset and a gesture-bound fallback. Physical iPhone
+Safari and Chrome tests remain the release gate for native scrubbing and page
+lifecycle behavior; this component is not yet the final reusable media
+primitive.
+
+---
+
+## 2026-08-23 — Separate fixture process state from presentation state
+
+**Context.** Found Footy activates fixtures before kickoff and keeps some
+postponed or interrupted fixtures active so the monitor can poll them quickly.
+The portal treated that process bucket as a display category and live-count
+source. A postponed match with a recent activation timestamp could therefore
+sit above matches with real events and show as live.
+
+**Decision.** Preserve the Go API's `staging`, `active`, and `completed`
+process buckets through the BFF. In the browser, classify provider statuses as
+playing, finished, upcoming, or deferred. Render in that order within each
+competition. Derive live counts only from playing statuses. Put `PST`, `CANC`,
+`SUSP`, `INT`, and `ABD` in deferred presentation; keep `SUSP` and `INT`
+expandable because they may already contain scores and events. Unknown statuses
+fail closed into deferred instead of creating false live state.
+
+**Consequences.** Monitoring behavior does not change. A postponed fixture can
+remain on Found Footy's fast poll path while its activation timestamp no longer
+affects visible ordering or live counts. The presentation taxonomy is a tested
+domain policy shared by normal browsing and search. Carryover visibility and
+wake/reconciliation remain separate frontend re-foundation work.
+
+---

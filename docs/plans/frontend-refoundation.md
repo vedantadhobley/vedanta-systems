@@ -149,11 +149,10 @@ reconciliation. This includes:
 - returning through document resume or window focus, even without a visibility
   change.
 
-Window focus and document resume also request a snapshot without requiring a
-visibility change. Focus keeps a healthy existing stream; freeze suspends it,
-and resume replaces it. Element focus is not a foreground signal. These
-corrections deployed in frontend `dd2775b` on October 10; see
-[the rollout record](../../deploy/releases/2026-10-10-foreground-finals.md).
+Found Footy's exact signal, suspension, and retry behavior belongs in its
+[recovery contract](../found-footy-live-data.md#snapshot-and-recovery), not a
+second implementation description here. Deployment evidence lives in the
+[release records](../../deploy/releases/README.md).
 
 The stream may then carry later hints. Reopening an `EventSource` without a
 snapshot is insufficient because neither the browser nor the BFF guarantees
@@ -226,10 +225,9 @@ as part of this decision.
 - `prefers-reduced-motion` removes spatial sequencing and persistence while
   preserving state, hierarchy, and settled readability.
 
-Desktop video controls appear after real mouse movement, focus, or deliberate
-click. Touch controls require a deliberate tap. Muted autoplay, progress
-verification, one automatic recovery, and the manual retry action remain one
-media-playback contract.
+The [media contract](../found-footy-media.md) owns Found Footy's exact control,
+autoplay, buffering, and recovery behavior. Migrate it as one behavior unit;
+do not recreate a simplified player inside the shared component plan.
 
 ## Rendering and performance contract
 
@@ -264,37 +262,19 @@ causes scroll lag or keeps the mobile radio awake fails the gate.
 ### 1. Rebuild Found Footy's runtime boundary
 
 - **Landed:** mount its provider at the Found Footy route, not above the router.
-- **Landed in FF-077:** live versus pinned date intent; playing carryover;
-  complete initial/recovery snapshots; wake, page restore, network, stream,
-  midnight, and timezone reconciliation; abort/generation
-  protection for snapshots; targeted fixture/status/video updates; and an
-  IANA-consistent date index derived from the complete snapshot.
-- **Calendar correction deployed 2026-10-09 (`c2807d5`):** replace the live/pinned
-  automatic-follow mode with separate selected/current dates. Midnight and
-  wake refresh the marker and data, not calendar selection or disclosure state.
-- **FF-105 deployed 2026-10-09 (`c2807d5`):** keep recovery pending
-  after failed snapshots, regardless of healthy SSE. Single-flight retries use
-  capped backoff, suspend when hidden/offline, resume promptly, and complete
-  only after a valid latest-generation snapshot. Route exit cancels work;
-  generation protection and concurrent live-message replay remain. See
-  [the recovery contract](../found-footy-live-data.md#ff-105--retry-failed-recovery-snapshots).
-- **Deployed:** the route, not selected date or video playback, owns
-  one visible-document SSE connection. Date selection filters the retained
-  backend window without a REST read. Lifecycle wake signals coalesce into one
-  replacement stream and snapshot; a heartbeat watchdog recovers silent
-  stalls. btop retains its distinct full-frame recovery contract.
-- Resolve the remaining split staging match-day defect in the
-  [timezone todo](../todo.md).
+- **Landed:** backend-owned presentation, targeted fixture/status/event
+  updates, route-owned SSE, retained targets, separate selected/current dates,
+  carryover, snapshot replay, and foreground/retry recovery. The
+  [live-data contract](../found-footy-live-data.md) owns behavior and the
+  [release index](../../deploy/releases/README.md) owns deployment evidence.
+  btop retains its separate full-frame recovery contract.
+- Resolve the upcoming-preview policy question in the
+  [timezone todo](../todo.md#found-footy--remaining-timezone-navigation).
 - **Landed for shared targets:** abort and generation-protect superseded
   retained-event requests. Search request ownership remains open.
-- **Deployed in FF-085/FF-086, validating natural delivery:** targeted
-  `event.update`, complete-parent recovery, a bounded live-message journal
-  shared by recovery reads, and bounded delivery/application diagnostics.
-  The current public-presentation consumer replaces known events only. Missing
-  event membership or a missing parent triggers a complete targeted fixture
-  replacement, so React never appends an unordered partial event. Do not make
-  clip/discovery changes advance fixture recency. The
-  [live-data contract](../found-footy-live-data.md) owns the coordinated gate.
+- **Validation remains open:** natural end-to-end fixture/event delivery and
+  physical-device acceptance. Keep these tasks in the
+  [active TODO](../todo.md), not in a duplicate release checklist here.
 - Expose transport and freshness as separate state.
 - Keep the current production markup while these invariants settle.
 

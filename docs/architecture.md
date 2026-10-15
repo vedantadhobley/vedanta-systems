@@ -1,11 +1,8 @@
 # Architecture
 
-How a request reaches the right place in vedanta-systems, and how the
-containers wire together. Reflects post-Caddy-migration reality
-(2026-05). Replaces the pre-Caddy `CONTAINER-ARCHITECTURE.md`.
-
-The OG card path below is deployed as of 2026-09-27. The standalone card
-process is removed; see [the rollout record](../deploy/INFRA-NOTES.md#12-og-card-consolidation-rollout--2026-09-27).
+Current request paths, container wiring, and integration ownership.
+Detailed behavior belongs in the topic contracts; deployment identities and
+dated verification belong in the [release records](../deploy/releases/README.md).
 
 For naming + cross-project conventions across the workspace, see
 `~/workspace/proxy/CONVENTIONS.md`.
@@ -55,35 +52,27 @@ port that didn't exist; fixed in commit `62ba907`).
 
 ## Frontend runtime
 
-The current SPA statically imports the project browsers. Found Footy's provider
-is mounted only while its route is visible, so its snapshot requests, target
-lookups, timers, and SSE connection end on route exit. Spin Cycle's provider
-still sits above the router and can fetch while another route is visible.
-FF-077 gives Found Footy a complete authoritative snapshot plus targeted SSE
-replacements. One route-owned stream remains open across date selection,
-search, and video playback. Hidden/page-cache suspension closes it; a
-coalesced visibility, page restore, online, reconnect, or silent-stall recovery
-opens one replacement stream whose registration marker triggers an
-authoritative snapshot. Midnight and timezone changes also reconcile. Visible
-freshness state remains open.
+The SPA statically imports the project browsers. Found Footy's provider is
+route-owned; Spin Cycle's provider still sits above the router and can fetch
+while another route is visible. Remaining lazy-loading/provider work belongs
+in the [frontend re-foundation plan](./plans/frontend-refoundation.md).
 
-The active [frontend re-foundation plan](./plans/frontend-refoundation.md)
-moves code, provider, request, and stream ownership to each route. Its
-snapshot/SSE reconciliation and live-versus-pinned date contract landed in
-FF-077, and the retained-share slice landed Found Footy's route ownership. The
-remaining providers and component slices stay active plan work.
+Found Footy's [live-data contract](./found-footy-live-data.md) owns snapshots,
+targeted SSE, foreground recovery, and independent selected/current dates.
+Its [media contract](./found-footy-media.md) owns overlay URLs and disclosure.
+These boundaries are implemented; a universal connection framework and shared
+dialog are not. The [active TODO](./todo.md) tracks remaining work and acceptance.
 
 ### Cross-project — the data plane
 
 Express on `vedanta-systems-{env}-api` reaches other projects over the
 `luv-{env}` shared docker network. Two shapes coexist:
 
-**Pattern B (HTTP) — found-footy**, both envs as of the 2026-08-15 prod
-cutover (`docs/decisions.md`):
+**Pattern B (HTTP) — found-footy**, both environments:
 
 | Caller | Callee | Purpose |
 |---|---|---|
-| `vs-{env}-api` | `found-footy-{env}-api:8081` | fixtures / search / event resolution — REST, reshaped by the shim |
+| `vs-{env}-api` | `found-footy-{env}-api:8081` | fixtures / search / event resolution — preserve the public projection |
 | `vs-{env}-api` | `nats:4222` | live-feed bridge — subscribes `found-footy.<env>.>`, fans to SSE |
 | `vs-{env}-api` | `garage:3900` | video/download — follows the Go API's 302 to a presigned Garage URL and re-streams the bytes (Garage isn't browser-reachable) |
 
@@ -97,6 +86,11 @@ own API:
 
 Pattern B is the target for all of them; migration is tracked per project
 in `docs/todo.md`.
+
+Found Footy has no direct MongoDB/MinIO peer. Long Exposure retains direct
+Postgres access until its own API exists; Spin Cycle's HTTP-proxy migration is
+deferred to its next data-surface change. Legal Tender is not surfaced and must
+use Pattern B when it lands.
 
 ### Portal-owned external data — GitHub contributions
 
@@ -136,14 +130,11 @@ connection. Each node's owning Control relay handles publication; the luv
 path uses a private Unix socket rather than TCP. See the
 [btop integration contract](./btop.md).
 
-The target BFF inventory is the explicit `BTOP_NODES` allowlist. This preserves
-offline entries for powered-down nodes and rejects arbitrary names at public
-routing and NATS ingest. Current source enforces the public-route check but
-still allocates any syntactically valid node received through NATS; fix that
-before deployment. `BTOP_NATS_CREDS` supplies the BFF's future subscribe-only
-credentials. The current broker is open mode, so publisher identity is not
-authenticated yet. NATS stays on luv's internal service network; exporters
-receive no broker credentials. The browser remains on same-origin SSE.
+The explicit `BTOP_NODES` allowlist bounds inventory at both public routing
+and NATS ingest. Publications cannot allocate an unconfigured node. Offline
+entries remain visible for configured, powered-down nodes. This is inventory
+control, not publisher authentication; credential preparation and its deferred
+rollout are documented in the [btop contract](./btop.md).
 
 ## Network model
 

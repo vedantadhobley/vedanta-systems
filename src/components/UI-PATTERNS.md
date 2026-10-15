@@ -152,107 +152,17 @@ see the [release record](../../deploy/INFRA-NOTES.md#6-fixture-schedule-rollout-
 
 ## 🎬 Video Player Controls
 
-### The Problem
-Videos must open with muted autoplay and without the browser's native control
-bar. A deliberate tap or click reveals native controls. The previous design
-assumed its one-shot autoplay call succeeded, which caused:
-- Race conditions between our logic and browser's native control behavior
-- Controls flickering on mobile
-- Chromecast button appearing/disappearing inconsistently
-- Touch events behaving differently than expected
+The [Found Footy media contract](../../docs/found-footy-media.md) owns playback,
+input modality, native-control ownership, recovery, retained shares, and
+[URL entry/dismissal](../../docs/found-footy-media.md#delivery-and-entry-paths).
+The implementation is `VideoModal` in
+[the browser component](./found-footy-browser.tsx).
 
-### Target Contract: Muted Autoplay, On-Demand Controls, Explicit Recovery
-
-**Location:** `VideoModal` component in `/src/components/found-footy-browser.tsx`
-
-**Key insight:** Native controls start disabled. A real mouse movement over the
-video reveals them on desktop; a deliberate tap reveals them on touch input;
-keyboard focus reveals them without requiring pointer input. Muted autoplay is
-the default, but autoplay is never assumed to succeed. A custom play action is
-reserved for a rejected playback request or a proven false-playing media
-session. Ordinary loading and buffering are not recovery states.
-
-**Implementation status (2026-08-23):** the watchdog now distinguishes
-buffering from false-playing. Recovery requires future buffered media, an idle
-network, no seek, no observed startup progress, and hidden native controls.
-The global `touch-action: pan-y` restriction and page-level media mutation are
-removed. Physical iPhone Safari and Chrome verification remains required; do
-not describe this as a finished reusable primitive until the acceptance matrix
-in `docs/found-footy-media.md` passes.
-
-### Implementation
-
-```tsx
-const [playbackStatus, setPlaybackStatus] = useState('initializing')
-const [controlsEnabled, setControlsEnabled] = useState(false)
-
-// In the JSX:
-<video
-  autoPlay
-  muted
-  playsInline
-  tabIndex={0}
-  controls={controlsEnabled}
-  onPointerMove={event => {
-    if (event.pointerType === 'mouse') setControlsEnabled(true)
-  }}
-  onClick={() => setControlsEnabled(true)}
-  onFocus={() => setControlsEnabled(true)}
-  onPlaying={() => setPlaybackStatus('playing')}
-  // ...
-/>
-
-{(playbackStatus === 'autoplay-blocked' || playbackStatus === 'false-playing') && (
-  <button onClick={playVideo}>play video</button>
-)}
-```
-
-### How It Works
-
-1. **Video opens:** `autoplay`, `muted`, and `playsinline` exist from element
-   initialization; native controls start disabled.
-2. **Playback is observed:** `playing` and `timeupdate` prove the timeline is
-   advancing. A resolved `play()` promise alone is insufficient. A paused or
-   seeking timeline is not classified as stalled.
-3. **Frozen playback gets one automatic reset:** only when the browser claims
-   to play, buffered media exists ahead of `currentTime`, the network is not
-   merely loading, and no native seek interaction is active.
-4. **Failure remains recoverable:** a custom play button calls `play()`
-   directly inside the user's tap. It is not a native video control bar.
-5. **Controls follow the active input:** real mouse movement over the video
-   reveals native controls on desktop. Touch movement does not; the first
-   deliberate tap reveals them without intentionally pausing the autoplaying
-   clip. Keyboard focus also reveals them. A hybrid device follows the
-   `PointerEvent.pointerType` of the current interaction rather than a global
-   mobile/desktop guess. Once controls are visible, an intentional native pause
-   remains paused.
-6. **Failures stay visible:** rejected promises and media errors include the
-   trigger plus media state in the console.
-7. **Native scrubbing is browser-owned:** application gesture policy and
-   recovery logic must not intercept or reinterpret the native timeline. Test
-   the complete drag, precision adjustment, release, and resumed-play sequence
-   on WebKit rather than inferring it from desktop events.
-8. **Terminal media never enters playback recovery:** an authoritative removed
-   share renders **video no longer available** and an unknown share renders
-   **video not found**. Neither state mounts `<video>` or exposes Retry,
-   download, or unmute controls.
-9. **Overlay launch preserves its source layout:** opening media from an
-   existing fixture changes only modal state and the shareable URL. It must not
-   collapse, expand, reorder, or scroll the disclosure tree underneath it. A
-   direct or restored share may reconstruct missing disclosure before opening
-   the same modal.
-10. **Local URL reflection is not navigation:** use native history replacement
-    while preserving Router metadata; do not dispatch a route transition or
-    repair its scroll afterward. Reload, new-tab, and Back/Forward entry remain
-    routed reconstruction paths. The future shared dialog owns portal/top-layer,
-    inert-background, focus, and scroll-lock behavior; its route adapter owns
-    project URL semantics.
-11. **Dismissal clears playback intent without navigation:** close button,
-    Escape, and backdrop dismissal reflect the clean selected-date URL. Remove
-    `v` and `s`, keep historical `d`, Router metadata, and history length.
-    Preserve the mounted source's disclosure, retained context, scroll, and
-    SSE. Reload or history restoration then uses the clean date entry, not
-    the dismissed share.
+Do not copy a simplified player example into another route: buffered startup,
+native seeking, user gestures, and stale play promises are one contract. The
+[shared dialog primitive](../../docs/plans/frontend-refoundation.md#3-establish-behavior-primitives)
+is still planned; the current modal is not that reusable API. Physical-device
+acceptance remains in the [active TODO](../../docs/todo.md).
 
 ---
 
