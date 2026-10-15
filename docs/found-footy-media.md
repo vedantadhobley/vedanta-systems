@@ -40,6 +40,22 @@ dispatch a route transition, rerun retained-target resolution, or alter the
 document position. Reload, a new tab, and a later Back/Forward restoration do
 enter through React Router and therefore use the full shared-link path.
 
+Closing either a locally opened or routed player reflects the selected-date
+URL with the same native history replacement. Remove `v` and `s`; retain
+`d=YYYY-MM-DD` when the selected date is not today. Close button, Escape, and
+backdrop dismissal share this path. Do not navigate, reset disclosure, move
+the document, refetch, or restart SSE. Preserve Router metadata and history
+length. A clean reload must not reopen the dismissed player.
+
+The mounted source route remains unchanged during this overlay session. In
+particular, closing a routed historical share keeps its retained fixture and
+event visible and eligible for recovery until real navigation or route exit.
+The cleaned address is the next entry's intent, not a command to discard the
+current source context. Reload or history restoration reads that clean date
+URL without resolving the old event; dates outside the ordinary snapshot then
+follow normal date-window behavior. This does not persist an invisible share
+target in browser storage or introduce a second routing state machine.
+
 This split is intentional architecture, not a scroll workaround. During a
 local overlay session, `v` and `s` are reflected share metadata; React Router's
 location remains the source route. Do not reintroduce an in-memory origin
@@ -86,11 +102,12 @@ The target response also distinguishes unavailable media from a retryable
 media failure. It keeps fixture/event context open and displays **video no
 longer available** without mounting a player retry loop.
 
-The `v=<event-id>` query owns that targeted projection:
+Entry through `v=<event-id>` owns that targeted projection:
 
-- while `v` remains present, reload, reconnect, wake, and snapshot replacement
+- while the entry URL contains `v`, reload resolves the retained event;
+  reconnect, wake, and snapshot replacement within the mounted source route
   retain or reacquire the targeted fixture and event outside the bounded public
-  window;
+  window, even after player dismissal cleans the address;
 - resolving `v` selects the fixture's timezone-local date, then opens the
   target competition, fixture, and event after the projection commits;
 - a user-initiated date action creates a clean history entry without `v` or
@@ -105,8 +122,8 @@ skip is one user-initiated date action and follows the same cleanup. The
 programmatic date switch that resolves `v` preserves `v`, `s`, and the targeted
 projection even when the target crosses empty dates. Reconnect, ordinary
 snapshot replacement, midnight, and timezone recomputation are also not user
-date choices and cannot discard a target while `v` remains present. The shared
-target overrides normal live-date advancement until the user leaves it.
+date choices and cannot discard the mounted shared source's target. The shared
+target selects its timezone-local kickoff date; midnight does not advance it.
 
 A new Found Footy context endpoint is not required for current portal links.
 The existing `v=<event-id>` identifies the retained event, and the existing
@@ -167,6 +184,9 @@ advertised public video URL. The deployment record is in
   not change competition, fixture, or event disclosure or document position.
 - Local URL reflection is not navigation. Direct entry, reload, and history
   restoration are navigation and must reconstruct retained context.
+- Player dismissal reflects a clean selected-date URL without navigation.
+  It preserves source disclosure, retained context, and scroll; a subsequent
+  reload does not reopen the player or resolve its old event.
 - Native controls start hidden.
 - A deliberate touch tap reveals controls on mobile. Actual mouse movement
   reveals them on desktop. Keyboard focus also reveals them.

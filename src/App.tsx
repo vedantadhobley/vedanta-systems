@@ -15,6 +15,7 @@ import { BtopMonitor } from '@/components/btop-monitor'
 import {
   foundFootyDateUrl,
   readFoundFootyRoute,
+  reflectFoundFootyDateUrl,
   reflectFoundFootyVideoUrl,
 } from '@/lib/found-footy-route'
 import { FootyStreamProvider, useFootyStream } from '@/contexts/FootyStreamContext'
@@ -349,6 +350,13 @@ function FoundFootyContent() {
     // Preserve Router's history metadata so later PUSH/POP navigation works.
     reflectFoundFootyVideoUrl(window.history, targetEventId, targetShareId)
   }, [])
+
+  const handleCloseVideoRoute = useCallback(() => {
+    // Dismissing an overlay is not date navigation. Keep the source route's
+    // disclosure and retained context mounted, but make reload enter without
+    // a player request. Use the selected date, which may no longer be today.
+    reflectFoundFootyDateUrl(window.history, currentDate, today)
+  }, [currentDate, today])
   
   return (
     <>
@@ -369,6 +377,7 @@ function FoundFootyContent() {
         sharedTarget={sharedTarget}
         sharedTargetStatus={sharedTargetStatus}
         onOpenVideoRoute={handleOpenVideoRoute}
+        onCloseVideoRoute={handleCloseVideoRoute}
         searchMode={searchMode}
         searchQuery={searchQuery}
         searchResults={searchResults}

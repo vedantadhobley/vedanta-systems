@@ -42,6 +42,13 @@ it is not a btop prerequisite.
 These are production behavior defects. Fix them independently of the paused
 visual redesign.
 
+- [x] Clear video URL parameters on player dismissal (October 15, source only).
+  Reflect the selected-date URL without navigation; preserve Router metadata,
+  history length, scroll, disclosure, retained source context, and SSE. Reload
+  or Back/Forward restoration must not reopen the dismissed player. See
+  [media entry and dismissal](./found-footy-media.md#delivery-and-entry-paths).
+- [ ] Deploy the October 15 URL cleanup with a frontend-only release after
+  approval, then verify public local/shared dismissal and clean reload.
 - [x] Consume Found Footy's backend-owned fixture presentation. Processing
   `state` remains separate data; `presentation_state` alone owns playing,
   finished, upcoming, and deferred grouping. Provider status codes remain
@@ -172,10 +179,11 @@ visual redesign.
   classify that terminal state as autoplay failure or a retryable media error.
   The BFF `/event/<event-id>` route returns the targeted fixture/event, and
   React keeps it separate from the bounded public window. It survives reload,
-  reconnect, midnight, timezone changes, and its programmatic date switch while
-  `v` remains present. Only a user date action—including a skip to the next
-  non-empty date—pushes a clean history entry and releases it. Back and Forward
-  restore both states.
+  reconnect, midnight, timezone changes, and its programmatic date switch.
+  Reload requires `v`; player dismissal cleans the URL but keeps the mounted
+  source context until real navigation or route exit. A user date action,
+  including a skip to the next non-empty date, pushes a clean history entry
+  and releases it. Back/Forward restore each entry's actual URL intent.
 - [x] Update crawler metadata to omit `og:video` when a known share is removed
   or unknown while keeping the historical fixture/event page card. The
   typed BFF formatter consumes the same direct producer presentation

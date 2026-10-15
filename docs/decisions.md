@@ -1277,3 +1277,32 @@ including real-SSE/REST retries. Two test-startup races were corrected without
 changing deployed runtime code. The API and producer are unchanged; physical
 installed-app acceptance remains open. Exact artifacts, the test-run breakdown,
 and rollback are in [the release record](../deploy/releases/2026-10-10-foreground-finals.md).
+
+## 2026-10-15 — clear playback intent when dismissing a video overlay
+
+Closing Found Footy's player previously hid only the modal, leaving its `v`
+and `s` parameters in the address bar. Reload therefore reopened the clip.
+Reflect the selected-date URL with native history replacement on all dismiss
+paths, preserving Router metadata and history length. Keep a historical `d`
+when the selected day is not today, including a selection that crossed midnight.
+
+Dismissal is an overlay operation, not date navigation. Keep the mounted source
+route, disclosures, retained historical context, document position, and live
+stream unchanged. This extends the existing non-navigation URL reflection
+contract; do not add origin markers, Router transitions, scroll repairs, or
+another modal route. Recovery may revalidate the source context but must not
+reopen the player or restore its video URL. Real reload/history restoration
+reads the clean date URL without resolving the dismissed target; an out-of-window
+fixture is retained for the mounted session, not persisted behind that clean URL.
+
+Implemented in source; deployment is a separate step. The
+[media contract](./found-footy-media.md#delivery-and-entry-paths) owns the behavior
+and [browser suite](../tests/found-footy-connectivity/README.md) owns acceptance.
+
+Type-checking, changed-file lint, focused consumer/BFF tests, and the production
+asset build pass. The optional external-NATS test remains skipped without
+`NATS_TEST_URL`. The complete development browser suite passes in desktop
+Chromium and mobile-sized WebKit, including URL cleanup, scroll/disclosure
+preservation, retained-target recovery, clean reload, Back/Forward, midnight,
+and the existing snapshot-retry/foreground matrix. No production deployment,
+upstream push, backend change, or physical-device acceptance occurred.

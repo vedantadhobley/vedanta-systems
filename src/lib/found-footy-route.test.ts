@@ -6,6 +6,7 @@ import {
   foundFootyVideoUrl,
   isCalendarDate,
   readFoundFootyRoute,
+  reflectFoundFootyDateUrl,
   reflectFoundFootyVideoUrl,
 } from './found-footy-route'
 
@@ -55,4 +56,28 @@ test('local video URL reflection preserves router history state', () => {
     unused: '',
     url: '/workspace/found-footy?v=event%2Fid&s=s_5b7b39d48133',
   })
+})
+
+test('video dismissal reflects the selected date without replacing router metadata', () => {
+  const routerState = { idx: 4, key: 'shared-entry', usr: { source: 'retained-share' } }
+  let replacementUrl: string | URL | null | undefined
+  const history = {
+    state: routerState,
+    replaceState(state: unknown, _unused: string, url?: string | URL | null) {
+      assert.equal(state, routerState)
+      replacementUrl = url
+    },
+  }
+
+  // Includes a formerly-current selection after midnight and a retained date.
+  for (const selected of ['2026-10-15', '2026-10-14', '2026-08-20']) {
+    reflectFoundFootyDateUrl(history, selected, '2026-10-15')
+    const expected = selected === '2026-10-15'
+      ? '/workspace/found-footy'
+      : `/workspace/found-footy?d=${selected}`
+    assert.equal(replacementUrl, expected)
+    const restored = readFoundFootyRoute(new URL(expected, 'https://example.test').search, '2026-10-15', 'restored')
+    assert.equal(restored.target, null, 'reload/history restoration must not reopen the player')
+    assert.equal(restored.cleanDate, selected)
+  }
 })

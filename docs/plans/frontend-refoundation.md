@@ -377,7 +377,9 @@ The first route cannot ship until these scenarios pass:
 7. The network or SSE stream drops during an update: reconnection snapshots
    the authoritative state before declaring the view current.
 8. Rapid date and search changes cannot display an older response.
-9. Opening and closing a video cannot leave fixture data stale.
+9. Opening and closing a video cannot leave fixture data stale or move the
+   source layout. Dismissal removes `v` and `s`, preserves the selected date,
+   and cannot reopen the player on clean reload or history restoration.
 10. The exact shared video route and ordinary clip opening preserve muted
     autoplay recovery on iPhone Safari/Chrome and desktop Chrome.
 11. A known reclaimed or removed share opens its retained fixture/event
@@ -385,9 +387,11 @@ The first route cannot ship until these scenarios pass:
     remains `410` and never becomes an HTML redirect.
 12. A shared target survives reload, wake, reconnect, midnight, timezone
     recomputation, and its own programmatic date switch while `v` remains in
-    the URL. A user date action—including its skip to the next non-empty
-    date—pushes a clean history entry and releases it; Back restores the shared
-    target and Forward restores the selected clean-date state.
+    the entry URL. Player dismissal cleans the URL without releasing the
+    mounted source context; clean reload does not resolve the old target.
+    A user date action, including its skip to the next non-empty date, pushes
+    a clean history entry and releases it. Back/Forward restore each entry's
+    actual URL intent.
 13. Mouse movement reveals desktop video controls; touch movement does not;
     deliberate tap and keyboard focus do.
 14. Every disclosure and modal works by touch, mouse, and keyboard with visible

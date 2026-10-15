@@ -130,6 +130,9 @@ export async function testCalendar(engine, name, options, baseUrl,
         if (scenario === 'shared') {
           await page.getByRole('button', { name: 'Close video' }).waitFor()
           await page.getByRole('button', { name: 'Close video' }).click()
+          assert.equal(new URL(page.url()).searchParams.has('v'), false)
+          assert.equal(new URL(page.url()).searchParams.has('s'), false)
+          assert.equal(new URL(page.url()).searchParams.get('d'), selected)
         } else {
           await page.getByRole('button', { name: /La Liga/ }).click()
           if (selected === day) {
@@ -208,6 +211,9 @@ export async function testCalendar(engine, name, options, baseUrl,
           await page.getByRole('button', { name: 'Close video' }).waitFor()
           await selection(day).waitFor()
           await page.getByRole('button', { name: 'Close video' }).click()
+          assert.equal(new URL(page.url()).searchParams.has('v'), false)
+          assert.equal(new URL(page.url()).searchParams.has('s'), false)
+          assert.equal(new URL(page.url()).searchParams.get('d'), day, 'dismissal after midnight retains the selected historical date')
           await page.getByRole('button', { name: 'Go to today' }).click()
           await selection(nextDay).waitFor()
           await page.getByRole('button', { name: /La Liga/ }).click()
@@ -239,6 +245,7 @@ export async function testCalendar(engine, name, options, baseUrl,
           await page.reload({ waitUntil: 'domcontentloaded' })
           await page.clock.runFor(1000)
           await selection(selected).waitFor()
+          assert.equal(await page.getByRole('button', { name: 'Close video' }).count(), 0, 'clean reload must not reopen a dismissed share')
         }
         assert.deepEqual(errors, [])
         console.log(`PASS ${name} calendar ${scenario}`)

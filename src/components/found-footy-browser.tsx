@@ -124,6 +124,7 @@ interface FoundFootyBrowserProps {
   sharedTarget: SharedEventTarget | null
   sharedTargetStatus: 'idle' | 'loading' | 'ready' | 'not-found' | 'error'
   onOpenVideoRoute?: (eventId: string, shareId: string) => void
+  onCloseVideoRoute?: () => void
   // Search
   searchMode: boolean
   searchQuery: string
@@ -147,6 +148,7 @@ export function FoundFootyBrowser({
   sharedTarget,
   sharedTargetStatus,
   onOpenVideoRoute,
+  onCloseVideoRoute,
   searchMode,
   searchQuery,
   searchResults,
@@ -238,7 +240,8 @@ export function FoundFootyBrowser({
   // Memoize close handler to prevent VideoModal re-renders
   const closeVideoModal = useCallback(() => {
     setVideoModal(null)
-  }, [])
+    onCloseVideoRoute?.()
+  }, [onCloseVideoRoute])
 
   const watchUpdatedClip = useCallback(() => {
     setVideoModal(current => current?.availableReplacement ? {

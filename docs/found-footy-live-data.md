@@ -414,6 +414,12 @@ Historical entries use `d=YYYY-MM-DD`, while the canonical today route omits
 reapplying it every time today changes. Local clip URL reflection remains an
 overlay operation, not route navigation.
 
+Player dismissal likewise reflects the selected-date URL without navigation,
+removing `v` and `s`. It keeps disclosure, scroll, the mounted source's retained
+target, and stream ownership unchanged. A subsequent reload/history restoration
+reads the clean date URL and does not resolve or play the old share. See
+[media entry and dismissal](./found-footy-media.md#delivery-and-entry-paths).
+
 Wake recovery must continue taking an authoritative snapshot. The BFF writes
 its `connected` marker immediately after registering the new stream, before
 waiting for upstream health. The browser requests a snapshot from that marker,

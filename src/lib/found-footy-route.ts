@@ -50,3 +50,11 @@ export function reflectFoundFootyVideoUrl(
 ): void {
   history.replaceState(history.state, '', foundFootyVideoUrl(eventId, shareId))
 }
+
+export function reflectFoundFootyDateUrl(
+  history: Pick<History, 'state' | 'replaceState'>,
+  date: string,
+  today: string,
+): void {
+  history.replaceState(history.state, '', foundFootyDateUrl(date, today))
+}

@@ -247,6 +247,12 @@ const [controlsEnabled, setControlsEnabled] = useState(false)
     routed reconstruction paths. The future shared dialog owns portal/top-layer,
     inert-background, focus, and scroll-lock behavior; its route adapter owns
     project URL semantics.
+11. **Dismissal clears playback intent without navigation:** close button,
+    Escape, and backdrop dismissal reflect the clean selected-date URL. Remove
+    `v` and `s`, keep historical `d`, Router metadata, and history length.
+    Preserve the mounted source's disclosure, retained context, scroll, and
+    SSE. Reload or history restoration then uses the clean date entry, not
+    the dismissed share.
 
 ---
 

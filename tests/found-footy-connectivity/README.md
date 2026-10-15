@@ -12,6 +12,16 @@ contract. It verifies in desktop Chromium and mobile-sized WebKit that:
   and one recovery snapshot; and
 - playing carryover remains visible on today and its kickoff date.
 
+The [video URL scenarios](./video-url.mjs) verify local/current,
+local/historical, shared, and removed historical-share dismissal in both
+engines. Close button, Escape, and
+backdrop remove `v` and `s` without changing selection, disclosure, scroll,
+Router metadata, history length, or connectivity. Recovery retains the mounted
+source context without reopening the player; repeated opens clean up again,
+Back/Forward restores the cleaned entry, and reload enters the clean date
+without fetching the old target. Calendar coverage also checks cleanup after
+midnight, when the selected day requires an explicit historical `d`.
+
 The calendar scenarios use the same frontend with a controlled clock, REST
 responses, and stream delivery. Desktop Chromium and mobile-sized WebKit cover:
 

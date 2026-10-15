@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import { testCalendar } from './calendar.mjs'
 import { testRecovery } from './recovery.mjs'
 import { testFinals } from './finals.mjs'
+import { testVideoUrl } from './video-url.mjs'
 
 const { chromium, webkit } = createRequire('/opt/browser/package.json')('playwright')
 const baseUrl = process.env.FOOTY_BROWSER_URL
@@ -147,6 +148,7 @@ for (const [name, engine, options] of [
     await browser.close()
   }
   await testFinals(engine, name, options, baseUrl)
+  await testVideoUrl(engine, name, options, baseUrl)
   await testCalendar(engine, name, options, baseUrl)
   await testRecovery(engine, name, options, baseUrl)
 }
