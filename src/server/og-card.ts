@@ -1,4 +1,5 @@
 import type { Fixture, FootyEvent, SharedMediaState } from '../types/found-footy'
+import { formatEventTitle } from '../lib/found-footy-display'
 
 const origin = 'https://vedanta.systems'
 const imageUrl = `${origin}/og-image.png?v=3`
@@ -20,16 +21,11 @@ function eventTitle(fixture: Fixture, event: FootyEvent): string {
   const teamName = event.team?.name || (event.presentation.team_side === 'home'
     ? fixture.home.name : event.presentation.team_side === 'away' ? fixture.away.name : '')
   const label = event.presentation.label
-  const score = event.presentation.score_after
-  if (event.kind !== 'goal' || !score) {
+  if (event.kind !== 'goal') {
     return teamName ? `${player} (${teamName}) — ${label}` : `${player} — ${label}`
   }
 
-  const scoreLine = event.presentation.team_side === 'home'
-    ? `${fixture.home.name} (${score.home}) - ${score.away} ${fixture.away.name}`
-    : event.presentation.team_side === 'away'
-      ? `${fixture.home.name} ${score.home} - (${score.away}) ${fixture.away.name}`
-      : `${fixture.home.name} ${score.home} - ${score.away} ${fixture.away.name}`
+  const scoreLine = formatEventTitle(fixture, event).replace(/<<|>>/g, '')
   const normalizedLabel = label.toLowerCase()
   const tag = normalizedLabel === 'penalty goal' ? ' (pen.)'
     : normalizedLabel === 'own goal' ? ' (o.g.)'

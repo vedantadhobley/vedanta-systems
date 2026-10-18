@@ -68,8 +68,20 @@ icons, typography, highlighting, and layout from those fields. It does not
 parse raw event type/detail, reconstruct discovery state, compare team IDs to
 infer a side, count goals to invent historical score, or parse a share ID from
 a media URL. Event presentation state and video presence are independent.
-When score context or team side is null, the browser leaves it unknown; it
-never falls back to the fixture's current/final score.
+Goal rows always retain both team names and the event-score layout. A null
+`score_after` renders `?` for each score, with scoring-side highlighting only
+when `team_side` is supplied. Non-goal layouts are unchanged. The browser never
+substitutes `score_before`, zero, or the fixture's current/final score for an
+unknown boundary, and never infers a side from team IDs.
+
+Event scores are provisional, producer-owned projections of the surviving
+event timeline. They are independent of the fixture scoreboard: aggregate
+scores and event facts can arrive in either order. React accepts corrected
+boundaries from authoritative fixture/event replacements without checking
+score parity, reconstructing chronology, or retaining an older score cache.
+Genuinely ambiguous boundaries remain null without changing the goal layout.
+Event rows, video titles, and sharing-card goal scorelines use the same
+formatter; sharing cards strip its UI highlighting markers.
 
 ## NATS to SSE mapping
 

@@ -115,6 +115,7 @@ test('fixtures endpoint mirrors the public presentation contract and removes leg
   assert.equal(event.kind, 'goal')
   assert.equal(event.presentation_state, 'searching')
   assert.equal(event.presentation.label, 'Penalty Goal')
+  assert.deepEqual(event.presentation, source.events[0].presentation)
   assert.equal(event.videos[0].share_id, 's_5b7b39d48133')
   assert.equal(event.videos[0].url, '/api/found-footy/video/s_5b7b39d48133')
   assert.equal('state' in fixture, false)
@@ -122,6 +123,29 @@ test('fixtures endpoint mirrors the public presentation contract and removes leg
   assert.equal('type' in event, false)
   assert.equal('phase' in event, false)
   assert.equal('_event_id' in event, false)
+})
+
+test('fixtures endpoint preserves provisional and unknown event scores independently of the scoreboard', async t => {
+  const source = goFixture()
+  const unknown = {
+    ...source.events[0],
+    presentation: { ...source.events[0].presentation, score_before: null, score_after: null },
+  }
+  const snapshots = [source, { ...source, events: [unknown] }, source]
+  let version = 0
+  const base = await startPortal(t, (_request, response) => {
+    response.setHeader('Content-Type', 'application/json')
+    response.end(JSON.stringify([snapshots[version]]))
+  })
+  for (const [index, expected] of snapshots.entries()) {
+    version = index
+    const response = await fetch(`${base}/fixtures?ids=1`)
+    assert.equal(response.status, 200)
+    const { fixtures } = await response.json() as { fixtures: Fixture[] }
+    assert.deepEqual(fixtures[0].events[0].presentation, expected.events[0].presentation)
+    assert.deepEqual(fixtures[0].home, expected.home)
+    assert.deepEqual(fixtures[0].away, expected.away)
+  }
 })
 
 test('search passes through authoritative provenance as a flat fixture collection', async t => {
@@ -447,10 +471,34 @@ test('removed and ambiguous historical shares retain event metadata without inve
   } })
   assert.equal(card.status, 200)
   const html = await card.text()
-  assert.match(html, /Scorer \(Home\) — Penalty Goal/)
+  assert.match(html, /Scorer \(pen\.\) — Home \(\?\) - \? Away/)
   assert.doesNotMatch(html, /Home \(2\) - 1 Away/)
   assert.doesNotMatch(html, /property="og:video"/)
   assert.match(html, /twitter:card" content="summary_large_image"/)
+})
+
+test('sharing cards use the same goal layout for provisional, unknown, and restored context', () => {
+  const source = portalFixture()
+  source.home.score = 4
+  source.away.score = 3
+  const goal: FootyEvent = {
+    ...goEvent(), videos: [], presentation_state: 'complete',
+  }
+  for (const [score, expected] of [
+    [{ home: 1, away: 0 }, 'Scorer (pen.) — Home (1) - 0 Away'],
+    [null, 'Scorer (pen.) — Home (?) - ? Away'],
+    [{ home: 2, away: 1 }, 'Scorer (pen.) — Home (2) - 1 Away'],
+  ] as const) {
+    const updated = { ...goal, presentation: { ...goal.presentation, score_after: score } }
+    const html = renderEventCard(source, updated, null, null)
+    assert.ok(html.includes(`property="og:title" content="${expected}"`))
+    assert.doesNotMatch(html, /Home \(4\) - 3 Away/)
+  }
+  const card = { ...goal, kind: 'red_card' as const,
+    presentation: { ...goal.presentation, label: 'Red Card', score_before: null, score_after: null } }
+  assert.ok(renderEventCard(source, card, null, null).includes(
+    'property="og:title" content="Scorer (Home) — Red Card"',
+  ))
 })
 
 test('crawler cards are generic for unknown targets, but upstream failure remains retryable', async t => {

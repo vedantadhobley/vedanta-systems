@@ -149,13 +149,159 @@ test('renders backend event meaning without inventing score context or team side
   ambiguous.presentation = {
     label: 'Goal', team_side: null, score_before: null, score_after: null,
   }
-  assert.equal(formatEventTitle(source, ambiguous), '<<Home>>')
-  assert.equal(formatEventTitle(source, {
-    ...ambiguous,
-    kind: 'red_card',
-    presentation: { ...ambiguous.presentation, label: 'Red Card' },
-  }), '<<Home>>')
+  assert.equal(formatEventTitle(source, ambiguous), 'Home ? - ? Away')
+  for (const kind of ['red_card', 'missed_penalty', 'other'] as const) {
+    assert.equal(formatEventTitle(source, { ...ambiguous, kind }), '<<Home>>')
+  }
   assert.equal(formatEventSubtitle(ambiguous), "10' Goal - <<Scorer>>")
+})
+
+test('goal scores and highlighting use only the producer projection', () => {
+  const source = fixture(1, 'finished', 'FT')
+  source.home.score = 4
+  source.away.score = 3
+  for (const [side, known, unknown] of [
+    ['home', '<<Home (1)>> - 0 Away', '<<Home (?)>> - ? Away'],
+    ['away', 'Home 1 - <<(0) Away>>', 'Home ? - <<(?) Away>>'],
+    [null, 'Home 1 - 0 Away', 'Home ? - ? Away'],
+  ] as const) {
+    const goal = event()
+    // Keep the event team unchanged: only team_side may select highlighting.
+    goal.presentation = { ...goal.presentation, team_side: side }
+    assert.equal(formatEventTitle(source, goal), known)
+    goal.presentation.score_after = null
+    // Even a known score_before is not a substitute for score_after.
+    assert.equal(formatEventTitle(source, goal), unknown)
+  }
+})
+
+for (const order of ['aggregate-first', 'event-first'] as const) {
+  test(`${order} targeted updates keep event scores independent of the fixture scoreboard`, () => {
+    const source = fixture(1, 'playing', '2H')
+    source.home.score = 1
+    source.away.score = 0
+    source.events = [event()]
+    const nextGoal = event('second-goal')
+    nextGoal.minute = 20
+    nextGoal.presentation = {
+      ...nextGoal.presentation,
+      score_before: { home: 1, away: 0 }, score_after: { home: 2, away: 0 },
+    }
+    const timeline = [source.events[0], nextGoal]
+    const intermediate = order === 'aggregate-first'
+      ? { ...source, home: { ...source.home, score: 2 } }
+      : { ...source, events: timeline }
+    let rows = applyFootyLiveEvent([source], {
+      type: 'fixture_update', fixture_ids: [1], fixtures: [intermediate],
+    })
+    assert.equal(isFixturesResponse({ fixtures: rows }), true)
+    assert.equal(formatEventTitle(rows[0], rows[0].events[0]), '<<Home (1)>> - 0 Away')
+    if (order === 'event-first') {
+      assert.equal(rows[0].home.score, 1)
+      assert.equal(formatEventTitle(rows[0], rows[0].events[1]), '<<Home (2)>> - 0 Away')
+    } else {
+      assert.equal(rows[0].home.score, 2)
+      assert.equal(rows[0].events.length, 1)
+    }
+    const settled = { ...source, home: { ...source.home, score: 2 }, events: timeline }
+    rows = applyFootyLiveEvent(rows, {
+      type: 'fixture_update', fixture_ids: [1], fixtures: [settled],
+    })
+    assert.deepEqual(rows[0].events, timeline)
+    assert.equal(formatEventTitle(rows[0], rows[0].events[1]), '<<Home (2)>> - 0 Away')
+    assert.equal(rows[0].home.score, 2)
+    assert.equal(source.home.score, 1)
+    assert.equal(source.events.length, 1)
+  })
+}
+
+test('equal-clock goals keep score layouts with unknown values without inventing order', () => {
+  const source = fixture(1, 'playing', '2H')
+  source.home.score = 1
+  source.away.score = 1
+  const homeGoal = event('home-tied')
+  homeGoal.minute = 45
+  homeGoal.extra = 2
+  homeGoal.presentation = { ...homeGoal.presentation, score_before: null, score_after: null }
+  const awayGoal: FootyEvent = {
+    ...homeGoal, id: 'away-tied', team: { id: 3, name: 'Away' },
+    presentation: { ...homeGoal.presentation, team_side: 'away' },
+  }
+  // The consumer preserves the supplied array, even when clock values tie.
+  source.events = [awayGoal, homeGoal]
+  const rows = applyFootyLiveEvent([], {
+    type: 'fixture_update', fixture_ids: [1], fixtures: [source],
+  })
+  assert.equal(isFixturesResponse({ fixtures: rows }), true)
+  assert.deepEqual(rows[0].events.map(goal => goal.id), ['away-tied', 'home-tied'])
+  assert.deepEqual(rows[0].events.map(goal => formatEventTitle(rows[0], goal)), [
+    'Home ? - <<(?) Away>>', '<<Home (?)>> - ? Away',
+  ])
+})
+
+test('scorer correction and removal accept revised provisional scores from the parent', () => {
+  const source = fixture(1, 'playing', '2H')
+  source.home.score = 2
+  source.away.score = 4
+  const original = event('original-scorer')
+  original.minute = 66
+  original.presentation = {
+    ...original.presentation,
+    score_before: { home: 1, away: 3 }, score_after: { home: 2, away: 3 },
+  }
+  source.events = [original]
+  assert.equal(formatEventTitle(source, original), '<<Home (2)>> - 3 Away')
+  const corrected: FootyEvent = {
+    ...original, id: 'corrected-scorer', player: { id: 20, name: 'Corrected Scorer' },
+    presentation: { ...original.presentation, score_before: null, score_after: null },
+  }
+  let rows = applyFootyLiveEvent([source], {
+    type: 'fixture_update', fixture_ids: [1],
+    fixtures: [{ ...source, events: [
+      { ...original, presentation: { ...corrected.presentation } }, corrected,
+    ] }],
+  })
+  assert.deepEqual(rows[0].events.map(goal => formatEventTitle(rows[0], goal)), [
+    '<<Home (?)>> - ? Away', '<<Home (?)>> - ? Away',
+  ])
+  rows = applyFootyLiveEvent(rows, {
+    type: 'fixture_update', fixture_ids: [1],
+    fixtures: [{ ...source, events: [{ ...corrected, presentation: original.presentation }] }],
+  })
+  assert.deepEqual(rows[0].events.map(goal => goal.id), [corrected.id])
+  assert.equal(formatEventTitle(rows[0], rows[0].events[0]), '<<Home (2)>> - 3 Away')
+  assert.equal(formatEventSubtitle(rows[0].events[0]), "66' Goal - <<Corrected Scorer>>")
+  assert.equal(rows[0].away.score, 4)
+})
+
+test('targeted event replacements accept known, unknown, and corrected score contexts', () => {
+  const source = fixture(1, 'playing', '2H', '2026-08-30T11:10:00Z')
+  source.home.score = 4
+  source.away.score = 3
+  source.events = [event(), event('other-event')]
+  let rows = [source]
+  for (const [score, expected] of [
+    [null, '<<Home (?)>> - ? Away'],
+    [{ home: 2, away: 1 }, '<<Home (2)>> - 1 Away'],
+    [null, '<<Home (?)>> - ? Away'],
+  ] as const) {
+    const replacement = event()
+    replacement.presentation = {
+      ...replacement.presentation, score_before: null, score_after: score,
+    }
+    const update = {
+      type: 'event_update' as const, fixture_id: 1, event_id: replacement.id, event: replacement,
+    }
+    assert.equal(isFootyLiveEvent(update), true)
+    rows = applyFootyLiveEvent(rows, update)
+    assert.equal(formatEventTitle(rows[0], rows[0].events[0]), expected)
+    assert.deepEqual(rows[0].events[0].presentation, replacement.presentation)
+    assert.deepEqual(rows[0].events.map(goal => goal.id), source.events.map(goal => goal.id))
+    assert.equal(rows[0].events[1], source.events[1])
+    assert.equal(rows[0].home.score, 4)
+    assert.equal(rows[0].away.score, 3)
+    assert.equal(rows[0].last_activity_at, source.last_activity_at)
+  }
 })
 
 test('live validation rejects mismatched and legacy event updates', () => {

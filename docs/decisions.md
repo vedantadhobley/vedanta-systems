@@ -185,3 +185,32 @@ observations are preserved in the [history index](./history/README.md).
 September rollout sections moved out of the infrastructure runbook retain
 their original headings as forwarding links. This reorganization does not
 change runtime behavior, declare pending acceptance complete, or deploy code.
+
+## 2026-10-18 — keep the goal-score layout when event scores are unknown
+
+Found Footy now derives provisional event scores from its surviving event
+timeline independently of the fixture scoreboard. Preserve that producer
+projection without calculating scores or checking aggregate parity here.
+
+Goal headings always retain both teams and the scoreline structure. Render
+unknown `score_after` values as `?`, not a team-only heading, zero,
+`score_before`, or the fixture's current/final score. Highlight a scoring side
+only when the backend supplies it. Non-goal headings are unchanged. The shared
+formatter applies this policy to event rows, video titles, and BFF sharing-card
+goal scorelines. Non-goal sharing-card titles keep their existing format.
+
+Keep existing authoritative fixture replacements, targeted event replacements,
+and missing-parent recovery. No DTO, endpoint, NATS route, or schema changes are
+needed. The [live-data contract](./found-footy-live-data.md#fixture-contract)
+owns the behavior. Production deployment remains a separate step.
+
+Focused consumer/BFF tests, type-checking, changed-file lint, the production
+asset build, and documentation-link checks pass. The external-NATS test stays
+skipped without `NATS_TEST_URL`; live routing and recovery code are unchanged.
+Focused DOM checks pass on the normal dev frontend in desktop Chromium and
+mobile-sized WebKit for known/unknown/corrected goal headings, independent
+fixture scores, and retained disclosure. These use controlled snapshots and
+stream messages, not physical-iPhone acceptance. The runner's raw Docker
+hostname was rejected by Vite's host allowlist; using the configured dev
+ingress passed without an application or configuration change. No production
+deployment or upstream push occurred.
