@@ -6,10 +6,12 @@ still running. Verify live state before an operation. Current behavior belongs
 in the [topic documentation](../../docs/README.md); deployment procedure belongs
 in the [infrastructure runbook](../INFRA-NOTES.md).
 
-The latest recorded frontend deployment is
-[video URL cleanup, October 15](./2026-10-15-video-url-cleanup.md), source
-`b3a2673`. Documentation-only commits after it do not change that runtime.
+The latest recorded frontend/BFF deployment is
+[stable goal-score layout, October 18](./2026-10-18-goal-score-layout.md), source
+`9fec751`. Documentation-only commits after it do not change that runtime.
 
+- [October 18 — stable goal-score layout](./2026-10-18-goal-score-layout.md) —
+  frontend/BFF unknown-score rendering, shared card formatting, and public checks.
 - [October 15 — video URL cleanup](./2026-10-15-video-url-cleanup.md) —
   frontend-only dismissal/history cleanup and public browser verification.
 - [October 10 — foreground recovery and finals](./2026-10-10-foreground-finals.md) —

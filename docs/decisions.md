@@ -214,3 +214,10 @@ stream messages, not physical-iPhone acceptance. The runner's raw Docker
 hostname was rejected by Vite's host allowlist; using the configured dev
 ingress passed without an application or configuration change. No production
 deployment or upstream push occurred.
+
+Deployment follow-up: frontend and BFF `9fec751` are live. Public health,
+bundle identity, SSE, both btop feeds, sharing-card/media reads, and focused
+Chromium/mobile-WebKit goal-layout checks pass. Found Footy, NATS, ingress,
+and storage identities are unchanged. Exact artifacts, verification limits,
+and rollback are recorded in
+[the release record](../deploy/releases/2026-10-18-goal-score-layout.md).
