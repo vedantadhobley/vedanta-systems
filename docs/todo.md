@@ -26,9 +26,10 @@ Correctness work and outstanding validation are independent of the paused
 visual redesign. The [live-data contract](./found-footy-live-data.md) and
 [media contract](./found-footy-media.md) own current behavior.
 
-- [ ] Give search requests cancellation and generation ownership. Older or
-  cleared queries must not overwrite current results; route exit must dispose
-  debounce timers and in-flight reads.
+- [ ] Deploy the validated search request-ownership correction.
+  The [search contract](./found-footy-live-data.md#search-request-ownership)
+  owns cancellation and stale-response handling; this is separate from the
+  remaining search revalidation and error/freshness work below.
 - [ ] Revalidate an active search after wake/reconnect and relevant live
   changes. Keep search matching/provenance in Found Footy, not React.
 - [ ] Distinguish search failure from a successful empty result.

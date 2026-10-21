@@ -99,6 +99,16 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
   const dateTransitionFrameRef = useRef<number | null>(null)
   const snapshotAbortRef = useRef<AbortController | null>(null)
   const snapshotGenerationRef = useRef(0)
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const searchAbortRef = useRef<AbortController | null>(null)
+  const searchGenerationRef = useRef(0)
+  const cancelSearch = useCallback(() => {
+    searchGenerationRef.current++
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
+    searchDebounceRef.current = null
+    searchAbortRef.current?.abort()
+    searchAbortRef.current = null
+  }, [])
   const journal = useRef(createFootyLiveJournal()).current
   const diagnostics = useRef(createFootyDiagnostics(entry => console.debug('[FootyLive]', entry))).current
   const parentRequests = useRef(new Map<number, AbortController>())
@@ -689,19 +699,22 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
     if (dateTransitionFrameRef.current !== null) cancelAnimationFrame(dateTransitionFrameRef.current)
     snapshotAbortRef.current?.abort()
     targetAbortRef.current?.abort()
+    cancelSearch()
     if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current)
     eventSourceRef.current?.close()
     eventSourceRef.current = null
-  }, [snapshotRecovery])
-
-  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  }, [cancelSearch, snapshotRecovery])
 
   const enterSearch = useCallback(() => {
-    setState(current => ({ ...current, searchMode: true, searchQuery: '', searchResults: [], searchTotalFixtures: 0 }))
-  }, [])
+    cancelSearch()
+    setState(current => ({
+      ...current, searchMode: true, searchQuery: '', searchResults: [],
+      isSearching: false, searchTotalFixtures: 0,
+    }))
+  }, [cancelSearch])
 
   const exitSearch = useCallback(() => {
-    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
+    cancelSearch()
     setState(current => ({
       ...current,
       searchMode: false,
@@ -710,36 +723,50 @@ export function FootyStreamProvider({ children }: { children: ReactNode }) {
       isSearching: false,
       searchTotalFixtures: 0,
     }))
-  }, [])
+  }, [cancelSearch])
 
   const executeSearch = useCallback((query: string) => {
-    setState(current => ({ ...current, searchQuery: query }))
-    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
+    // Invalidate at the keystroke, not when the next debounced fetch begins.
+    // Abort saves work; the generation also rejects responses that ignore it.
+    cancelSearch()
+    const generation = searchGenerationRef.current
+    const searchable = query.trim().length >= 2
+    setState(current => ({
+      ...current, searchQuery: query, searchResults: [], searchTotalFixtures: 0,
+      isSearching: searchable,
+    }))
+    if (!searchable) return
 
-    if (query.trim().length < 2) {
-      setState(current => ({ ...current, searchResults: [], isSearching: false, searchTotalFixtures: 0 }))
-      return
-    }
+    const controller = new AbortController()
+    searchAbortRef.current = controller
+    const isCurrent = () => !controller.signal.aborted && generation === searchGenerationRef.current
 
-    setState(current => ({ ...current, isSearching: true }))
     searchDebounceRef.current = setTimeout(async () => {
+      searchDebounceRef.current = null
+      if (!isCurrent()) return
       try {
-        const response = await fetch(`${API_BASE}/search?q=${encodeURIComponent(query.trim())}`)
+        const response = await fetch(`${API_BASE}/search?q=${encodeURIComponent(query.trim())}`, {
+          signal: controller.signal,
+        })
         if (!response.ok) throw new Error(`search returned ${response.status}`)
         const data: unknown = await response.json()
+        if (!isCurrent()) return
         if (!isSearchResponse(data)) throw new Error('search response did not match the public presentation contract')
-        setState(current => ({
+        setState(current => !isCurrent() ? current : ({
           ...current,
           searchResults: data.fixtures,
           searchTotalFixtures: data.totalFixtures,
           isSearching: false,
         }))
       } catch (error) {
+        if (!isCurrent()) return
         console.error('[FootyStream] Search failed:', error)
-        setState(current => ({ ...current, isSearching: false }))
+        setState(current => !isCurrent() ? current : ({ ...current, isSearching: false }))
+      } finally {
+        if (searchAbortRef.current === controller) searchAbortRef.current = null
       }
     }, 300)
-  }, [])
+  }, [cancelSearch])
 
   const renderedFixtures = useMemo(
     () => mergeSharedTargetFixture(state.fixtures, state.sharedTarget),

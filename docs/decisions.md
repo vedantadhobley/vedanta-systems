@@ -221,3 +221,39 @@ Chromium/mobile-WebKit goal-layout checks pass. Found Footy, NATS, ingress,
 and storage identities are unchanged. Exact artifacts, verification limits,
 and rollback are recorded in
 [the release record](../deploy/releases/2026-10-18-goal-score-layout.md).
+
+## 2026-10-21 — make search responses belong to the current query
+
+One search box can have overlapping HTTP requests. A 300 ms debounce prevents
+some starts but cannot cancel a fetch that already began. A slower previous
+query could overwrite newer results or clear their loading state after typing,
+clearing, or leaving search.
+
+Give the route-owned search an abort controller and request generation.
+Invalidate at the input change, not at the next fetch. Guard success and failure
+state updates so even an abort-ignoring response cannot commit after ownership
+changes. Enter/exit resets and route disposal clear both pending debounce and
+in-flight work. Clear previous-query rows/count instead of revealing them under
+a different query if the new request fails.
+
+Keep the existing debounce, minimum length, backend matching/provenance, and
+NATS/SSE paths. No shared connection/search framework or dependency is needed.
+Active-query revalidation and error/freshness feedback remain separate work.
+The [search contract](./found-footy-live-data.md#search-request-ownership) owns
+the behavior. Source only; deployment remains a separately approved step.
+
+The [search browser regressions](../tests/found-footy-connectivity/search.mjs)
+pass in desktop Chromium and mobile-sized WebKit against the normal dev
+frontend. Held responses cover native cancellation, abort-ignoring old-last
+completion, success/failure during the next debounce, clear and search-session
+re-entry, previous-row leakage after a new query fails, and route-exit timer/
+fetch cleanup. The default browser runner includes these cases; its
+[acceptance guide](../tests/found-footy-connectivity/README.md#search-request-ownership)
+also exposes the focused command.
+
+The existing consumer/BFF suite, type-check, production asset build, JavaScript
+syntax, and changed-document links pass. The optional external-NATS case remains
+skipped without `NATS_TEST_URL`. Lint reports no errors and the same pre-existing
+Fast Refresh export warning in `FootyStreamContext.tsx`; strict zero-warning
+lint therefore still fails. No BFF/producer runtime, infrastructure, dependency,
+or production changes were made. This correction needs only a frontend release.

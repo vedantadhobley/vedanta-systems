@@ -94,6 +94,34 @@ The runner creates no frontend, API, broker, or persistent state. It uses the
 same browser image as the existing btop acceptance suite; the two products keep
 separate stream and recovery contracts.
 
+## Search request ownership
+
+The [search scenarios](./search.mjs) use the real dev frontend, existing calendar
+fixtures with producer-owned `search_match` provenance, controlled clock/SSE,
+and held search responses. Desktop Chromium and mobile-sized WebKit cover:
+
+- native fetch cancellation and an older response finishing last when transport
+  deliberately ignores its abort signal;
+- immediate query invalidation during the 300ms debounce, including stale
+  successes and failures that must not clear the newer query's loading state;
+- clearing the query or exiting/re-entering search while an old request remains
+  in flight, without reviving its rows, count, loading, or failure handling;
+- a current-query failure that must not reveal the previous query's rows; and
+- route exit cancelling both a pending debounce and a running request, including
+  a late response from transport that ignores cancellation.
+
+Run just these cases against the existing dev ingress:
+
+```sh
+docker compose -f docker-compose.found-footy-browser-test.yml run --rm --no-deps \
+  -e FOOTY_BROWSER_URL=http://vedanta-systems-dev.luv/workspace/found-footy \
+  --entrypoint node browsers /app/tests/found-footy-connectivity/search.mjs
+```
+
+Use the same URL override for the complete suite when Vite rejects the runner's
+default Docker hostname. These checks do not add frontend search matching,
+wake revalidation, error/freshness UI, or physical-device acceptance.
+
 ## Live SSE and REST recovery
 
 `live-recovery.mjs` uses the real page, public SSE, and successful REST reads.

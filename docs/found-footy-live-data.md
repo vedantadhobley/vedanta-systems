@@ -186,6 +186,25 @@ consumer preserves that uncertainty.
 within-group status changes do not advance it. The portal never manufactures a
 recency timestamp.
 
+## Search request ownership
+
+Search keeps its existing two-character minimum and 300 ms debounce. Every
+query change immediately invalidates the preceding request, clears its timer,
+aborts its fetch, and clears rows/count belonging to the previous query.
+Entering or exiting search and leaving the route also invalidate pending work.
+Route disposal clears both the debounce timer and the running fetch.
+
+Only the current request generation may apply results or finish the loading
+state. Both successful and failed responses check ownership, including inside
+React's functional state update. Cancellation alone is insufficient: a response
+that ignores abort or finishes during the next query's debounce must still be
+ignored. Abort and superseded failures are not reported as current-query errors.
+
+Found Footy still owns search matching and provenance. This request-ownership
+rule does not implement active-query revalidation after wake/live changes,
+search-error presentation, or data-freshness feedback; those remain in the
+[correctness backlog](./todo.md#now--found-footy-presentation-and-media-correctness).
+
 ## Snapshot and recovery
 
 The Found Footy route owns one browser SSE connection while the document is
