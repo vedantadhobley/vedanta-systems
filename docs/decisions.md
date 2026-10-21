@@ -293,3 +293,56 @@ producer acceptance; no production deployment occurred.
 Superseded deferred discoveries remain in the
 [retired frontend backlog](./history/2026-10-21-retired-frontend-backlog.md),
 not as scheduled modernization in the active TODO.
+
+## 2026-10-21 — isolate route loading and capture layout at commit
+
+Load Found Footy and vedanta-systems through separate lazy route modules.
+Found Footy's provider and URL adapter stay with its browser; both btop
+monitors stay with their route. Home and Workspace load neither surface nor
+the project-description Markdown/diagram renderer. Keep the existing shell
+and show a plain in-layout loading status while a route module arrives.
+
+Move Found Footy's result-region geometry into `DynamicRegion`. Capture the
+region's actual boundary and extent immediately before DOM mutation; replace
+removed height locally and restore that boundary before paint. Use React's
+[snapshot lifecycle](https://react.dev/reference/react/Component#getSnapshotBeforeUpdate)
+in one small class because hooks have no equivalent pre-mutation lifecycle.
+The shell supplies scrolling operations through `ScrollSurfaceContext`.
+
+This supersedes click-time and request-time layout captures for Found Footy.
+Each accepted commit owns its snapshot, so no second asynchronous transaction
+identity or hold-until-date-settles timer is needed. Existing data generations
+still reject stale requests. Scrolling during a pending response is preserved
+at its latest position. Space belongs to the region, growth consumes it, and
+scroll/resize releases it only when completely below the viewport.
+
+Date labels must never temporarily show another date's fixtures to hold
+height. Remove that placeholder behavior. Search loading/results and live
+snapshot changes now use the same geometry contract as disclosure. Local
+overflow-anchor exclusion replaces Found Footy's root-class mutation. Keep
+the legacy hook for dormant Spin Cycle source only.
+
+The guarantee is the results boundary, not arbitrary surviving rows or
+intrinsic image/font resizing. The state owner must rerender the region with
+its structural children. Document scrolling remains the only enabled profile;
+contained desktop/standalone scrolling and physical-phone acceptance remain
+open. No visual redesign, backend change, dependency change, or production
+deployment is included. The [shell plan](./plans/frontend-shell.md#current-layout-stability-transaction)
+owns this contract and [layout acceptance](../tests/layout-stability/README.md)
+owns the browser scenarios.
+
+Validation passes: type-check, scoped App/route/shared-layout lint, the existing
+Found Footy consumer/BFF tests (optional external-NATS case skipped), legacy
+spacer tests, and the production asset build. The
+[portal checks](../tests/portal-scope.mjs) verify cold-route module isolation,
+stream cleanup, redirects, and retained-share history in Chromium and
+mobile-sized WebKit. The layout matrix passes in both engines for collapse,
+repeated expansion, scroll/resize release, date replacement, snapshot shrink,
+search replacement, and clean Home exit. Existing video-URL cases and targeted
+stale-search cases also pass. Chromium uses native wheel input; mobile WebKit
+uses `scrollBy`, which does not prove touch momentum or physical-phone behavior.
+
+The main entry bundle measures 237.04 kB (75.63 kB gzip), compared with the
+preceding scope slice's 961.40 kB (282.52 kB gzip). This is the entry JavaScript
+file, not total route transfer size: project/diagram chunks now load on demand.
+Existing large-chunk and stale browser-data build warnings remain.

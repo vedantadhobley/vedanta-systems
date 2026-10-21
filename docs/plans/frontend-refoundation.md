@@ -2,8 +2,10 @@
 
 Status: active for scope, runtime, and neutral shell work. Found Footy's
 live-data foundation, shell wrapper, geometry tokens, and viewport diagnostics
-have landed in source. The shared layout transaction has not. Visual component
-implementation remains paused until the design is ready.
+have landed in source. Supported routes now load lazily, and Found Footy's
+dynamic region owns committed layout changes. Contained scrolling and shared
+dialog behavior remain unfinished. Visual implementation remains paused until
+the design is ready.
 
 This is the authoritative implementation plan for the frontend rewrite. The
 current production interface remains the behavioral baseline until a migrated
@@ -306,12 +308,13 @@ causes scroll lag or keeps the mobile radio awake fails the gate.
 
 - **Landed:** extract the neutral shell wrapper, current header/navigation,
   shared safe-area/occlusion tokens, and opt-in viewport diagnostics without a
-  visual redesign. This does not implement the contained scroll profile or
-  shared layout transaction.
+  visual redesign. The contained scroll profile remains unfinished.
 - Add the remaining browser-mode acceptance harness and physical-device
   measurements from the [shell plan](./frontend-shell.md).
-- Replace Found Footy's route-local transient spacer with the shared dynamic
-  region and layout transaction.
+- **Landed in source/dev:** replace Found Footy's route-local transient spacer
+  with the shared dynamic region. The
+  [shell contract](./frontend-shell.md#current-layout-stability-transaction)
+  defines the boundary guarantee and its limits.
 - Reset competition, fixture, and event disclosure on every canonical date
   change; then apply only locked-final and explicit shared-link opening.
 
@@ -349,7 +352,9 @@ do not make a projected-light renderer a gate for starting this slice.
 
 ### 5. Make route ownership complete
 
-- Lazy-load project surfaces and heavy modals.
+- **Landed in source/dev:** lazy-load Found Footy with its provider and route
+  adapter, and btop with both monitors. Home/Workspace do not import their
+  surfaces or project-description renderer. Heavy modal extraction remains open.
 - Keep providers and live connections inside the two supported project routes.
   Do not restore Spin Cycle's global provider or modernize dormant surfaces.
 - Move the contribution animation off React's render clock, pause it offscreen,

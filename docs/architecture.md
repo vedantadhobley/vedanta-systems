@@ -65,11 +65,16 @@ Legacy `/about/*` URLs replace-navigate to `/`; legacy
 to `/workspace`. These redirects discard the old query and fragment rather
 than rendering a removed surface or preserving a dead history entry.
 
-The SPA still statically imports its supported project surfaces. Found Footy's
-provider is route-owned. Spin Cycle's global provider is no longer mounted,
+The SPA lazy-loads its supported surfaces through `src/routes/found-footy.tsx`
+and `src/routes/vedanta-systems.tsx`. Found Footy's provider and URL adapter load
+with its browser. The btop route loads both monitors. Home/Workspace do not
+import either route or the project-description Markdown/diagram renderer.
+Spin Cycle's global provider is no longer mounted,
 so it cannot start requests while a supported route is visible. The neutral
 shell wrapper, shared geometry tokens, and opt-in viewport diagnostics are in
-source; the contained scroll profile and shared layout transaction are not.
+source. Found Footy's shared `DynamicRegion` preserves its results boundary
+across commits; the contained scroll profile remains unfinished. See the
+[shell contract](./plans/frontend-shell.md#current-layout-stability-transaction).
 Remaining runtime and component migration belongs in the
 [frontend re-foundation plan](./plans/frontend-refoundation.md).
 

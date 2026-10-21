@@ -129,9 +129,9 @@ marking the behavior validated, verify on a physical iPhone that:
 - Found Footy search remains stable while the keyboard opens and closes.
 
 The production correction is an interim baseline, not the final shared shell.
-The neutral shell wrapper, shared geometry tokens, and opt-in diagnostics have
-landed in source; the contained scroll profile and shared layout transaction
-have not. Next:
+The neutral shell wrapper, shared geometry tokens, opt-in diagnostics, lazy
+supported routes, and Found Footy's dynamic-region layout transaction have
+landed in source. The contained scroll profile remains unfinished. Next:
 
 - [ ] Verify held press, release, and touch cancellation on physical iPhone
   Safari/Chrome after the snap-feedback change. The
@@ -144,7 +144,9 @@ have not. Next:
   not mark existing components as validated.
 - [ ] add desktop scroll-owner and structural-transition browser tests;
 - [ ] prototype the contained desktop and standalone scroll surface;
-- [ ] replace Found Footy's transient spacer with a shared layout transaction;
+- [ ] Review the source/dev layout transaction on a physical phone before
+  production; the [shell contract](./plans/frontend-shell.md#current-layout-stability-transaction)
+  owns the boundary guarantee and browser acceptance.
 - [ ] extract a shared dialog/overlay primitive with portal or top-layer
   ownership, background inertness, focus containment/restoration, and
   shell-aware scroll locking. Keep URL reflection in route adapters. Preserve

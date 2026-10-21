@@ -11,7 +11,7 @@ import type {
 } from '@/types/found-footy'
 import { cn } from '@/lib/utils'
 import { useTimezone } from '@/contexts/timezone-context'
-import { useTransientScrollSpace } from '@/lib/use-transient-scroll-space'
+import { DynamicRegion } from '@/components/dynamic-region'
 import {
   formatKickoffCountdown,
   getFixturePresentationState,
@@ -163,11 +163,6 @@ export function FoundFootyBrowser({
   const [videoModal, setVideoModal] = useState<VideoInfo | null>(null)
   const autoOpenedTargetRef = useRef<string | null>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
-  const {
-    spacerRef,
-    preserveThroughNextLayout,
-    preserveUntilTransitionSettles,
-  } = useTransientScrollSpace(isChangingDate)
   
   const { mode, formatTime, getTimezoneAbbr, getDateForTimestamp } = useTimezone()
   
@@ -262,36 +257,32 @@ export function FoundFootyBrowser({
 
   // Toggle fixture - close others
   const toggleFixture = useCallback((fixtureId: number) => {
-    preserveThroughNextLayout()
     setExpandedFixture(prev => prev === fixtureId ? null : fixtureId)
     setExpandedEvent(null) // Close any open event
-  }, [preserveThroughNextLayout])
+  }, [])
 
   // Toggle event - close others
   const toggleEvent = useCallback((eventId: string) => {
-    preserveThroughNextLayout()
     setExpandedEvent(prev => prev === eventId ? null : eventId)
-  }, [preserveThroughNextLayout])
+  }, [])
 
   // Toggle competition — one league open at a time (same accordion rule as fixtures/events).
   // Switching leagues resets the inner fixture/event accordion; their path belongs to the
   // league being collapsed.
   const toggleCompetition = useCallback((leagueId: number) => {
-    preserveThroughNextLayout()
     setExpandedCompetition(prev => prev === leagueId ? null : leagueId)
     setExpandedFixture(null)
     setExpandedEvent(null)
-  }, [preserveThroughNextLayout])
+  }, [])
 
   // The controls above the fixture region are a stable visual boundary. Keep
   // them at the same viewport position while the selected date and disclosure
   // state change together; only the fixture region below is allowed to resize.
   const prepareDateChange = useCallback(() => {
-    preserveUntilTransitionSettles()
     setExpandedCompetition(null)
     setExpandedFixture(null)
     setExpandedEvent(null)
-  }, [preserveUntilTransitionSettles])
+  }, [])
 
   const handleGoToToday = useCallback(() => {
     prepareDateChange()
@@ -367,21 +358,6 @@ export function FoundFootyBrowser({
     [allFixtures, currentDate, isToday, getDateForTimestamp],
   )
   
-  // Keep a ref of the last non-empty fixtures to show during date transitions
-  // This prevents layout collapse when filtering returns 0 results during date change
-  const lastFixturesRef = useRef<Fixture[]>([])
-  
-  // Update lastFixturesRef when we have new data, clear old ref to free memory
-  useEffect(() => {
-    if (!isChangingDate && currentFilteredFixtures.length > 0) {
-      // Replace ref content entirely (don't accumulate)
-      lastFixturesRef.current = currentFilteredFixtures
-    } else if (isChangingDate) {
-      // When starting a date change, we keep the old fixtures for display
-      // but they'll be replaced when new data arrives
-    }
-  }, [isChangingDate, currentFilteredFixtures])
-  
   // Disclosure belongs to the selected date, not to video-route changes. A
   // local clip updates v/s while the existing accordion remains authoritative.
   const previousDateRef = useRef(currentDate)
@@ -427,11 +403,9 @@ export function FoundFootyBrowser({
     })
   }, [previewUpdatedClip])
   
-  // During date change, show old fixtures to prevent layout collapse
-  // Once new data arrives (isChangingDate becomes false), show new fixtures
-  const allDateFixtures = isChangingDate && currentFilteredFixtures.length === 0 
-    ? lastFixturesRef.current 
-    : currentFilteredFixtures
+  // Geometry belongs to DynamicRegion; never show another date's fixtures to
+  // preserve height while the selected date changes.
+  const allDateFixtures = currentFilteredFixtures
 
   // Group by competition while preserving Found Footy's explicit priority.
   const competitionGroups = useMemo(() => {
@@ -604,6 +578,7 @@ export function FoundFootyBrowser({
       </div>
 
       {/* Content: search results or normal fixture list */}
+      <DynamicRegion>
       {isResolvingSharedTarget ? (
         <div className="text-corpo-text/50 py-8 text-center" role="status">
           <span className="animate-pulse">Loading shared event...</span>
@@ -775,7 +750,7 @@ export function FoundFootyBrowser({
         </div>
       )}
 
-      <div ref={spacerRef} aria-hidden="true" />
+      </DynamicRegion>
 
       {/* Video Modal */}
       {videoModal && (

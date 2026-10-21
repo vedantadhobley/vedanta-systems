@@ -2,7 +2,8 @@
 
 Status: active. The neutral shell extraction, shared geometry tokens, and
 opt-in viewport diagnostics have landed in source on the exploration branch.
-The contained scroll profile and shared layout transaction have not landed.
+Found Footy's shared dynamic-region transaction is implemented in source/dev.
+The contained scroll profile has not landed; document scrolling remains active.
 
 This plan defines the behavior beneath the current visual language. It does
 not select a new navigation hierarchy, font, icon set, color system, or
@@ -146,9 +147,39 @@ clamps that offset and moves otherwise unchanged elements. The layout
 transaction must preserve sufficient local extent before the commit reaches
 paint.
 
-## Layout-stability transaction
+## Current layout-stability transaction
 
-Every announced structural operation follows one transaction:
+[DynamicRegion](../../src/components/dynamic-region.tsx) wraps Found Footy's
+results below the date/search controls. The shell supplies the
+[scroll surface](../../src/contexts/scroll-surface.ts). The region captures its
+boundary and local extent immediately before React mutates the committed DOM,
+then restores removed extent and the boundary position before paint. This uses
+React's [pre-update snapshot lifecycle](https://react.dev/reference/react/Component#getSnapshotBeforeUpdate),
+which has no hook equivalent. One small class owns this behavior.
+
+Disclosure, date, search, shared-target, and live-data commits all use this
+boundary. They need no separate click-time captures or pending-request layout
+tokens: the snapshot belongs to the actual commit, after the existing data
+owners have rejected superseded responses. Scrolling while a request is pending
+therefore cannot be undone by its old scroll position.
+
+Growth consumes retained space. Shrinkage retains only the removed local
+extent, including any space already retained. That space releases in one step
+once its top is below the viewport; it never grows from a scroll event. The
+region opts out of native scroll anchoring locally. It does not mutate root
+CSS or hide old fixtures beneath a new date label.
+
+The first implementation preserves the results boundary, not an arbitrary
+surviving row. Structural state must rerender the region with its children.
+Descendant-only state changes and intrinsic image/font resizing are not covered
+transactions. The inactive Spin Cycle source still uses the legacy hook; it is
+not imported by the supported portal. The
+[browser checks](../../tests/layout-stability/README.md) own acceptance evidence.
+
+### Broader target
+
+Future surfaces that need semantic anchors or contained scrolling can extend
+the transaction under these invariants:
 
 1. Capture the current scroll owner, scroll position, stable boundary, chosen
    semantic anchor, and dynamic-region block size before state changes.
@@ -169,7 +200,7 @@ The correction is not a visual animation. The current container plane snaps
 to its committed geometry. Future phosphor or step-transition effects may
 respond afterward without owning layout.
 
-### Anchor selection
+### Future semantic-anchor selection
 
 Use the most specific surviving anchor:
 
@@ -236,8 +267,8 @@ Names remain provisional until the first slice proves them:
 - `AppShell` owns profile selection, safe areas, and application chrome.
 - `ScrollSurface` exposes the active scroll element and scrolling operations.
 - `StableRegion` marks controls that must not move during a child transition.
-- `DynamicRegion` owns local retained extent and transition identity.
-- `useLayoutTransaction` captures, reconciles, and settles announced changes.
+- `DynamicRegion` owns local retained extent and the committed-layout snapshot.
+- A separate transaction hook is unnecessary for the current boundary contract.
 - `DisclosureGroup` reconciles semantic disclosure keys across data commits.
 
 These are behavior primitives. They do not import phosphor renderers, project
@@ -266,13 +297,14 @@ types, fixture status logic, or a specific icon library.
 
 ### 3. Replace the Found Footy scroll prototype
 
-- Introduce `DynamicRegion` and the layout transaction around the fixture
-  surface.
-- Move expand, collapse, date replacement, search replacement, and reconnect
-  snapshots through announced transactions.
+- [x] Introduce `DynamicRegion` around the fixture/search result surface with
+  commit-bound capture and restoration.
+- [x] Cover expand, collapse, date replacement, search replacement, and live
+  data commits without per-action root mutations.
 - Reset competition, fixture, and event disclosure on canonical date changes,
   then apply only the explicit final and shared-link opening policies.
-- Delete `useTransientScrollSpace` after equivalent and additional tests pass.
+- [x] Remove Found Footy's `useTransientScrollSpace` use and old-date content
+  placeholder. Keep the hook only for the retained inactive Spin Cycle source.
 
 ### 4. Migrate other structural changes
 

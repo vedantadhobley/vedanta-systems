@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { PathSegment } from './filesystem-nav'
 import { BottomNav, Header } from './header'
 import { ViewportDiagnostics } from './dev/viewport-diagnostics'
+import { documentScrollSurface, ScrollSurfaceContext } from '@/contexts/scroll-surface'
 
 interface AppShellProps {
   children: ReactNode
@@ -17,7 +18,7 @@ interface AppShellProps {
  */
 export function AppShell({ children, currentPath, onNavigate }: AppShellProps) {
   return (
-    <>
+    <ScrollSurfaceContext.Provider value={documentScrollSurface}>
       <div className="content-scroll" data-shell-scroll-profile="document">
         <Header currentPath={currentPath} onNavigate={onNavigate} />
         {children}
@@ -25,6 +26,6 @@ export function AppShell({ children, currentPath, onNavigate }: AppShellProps) {
 
       <BottomNav currentPath={currentPath} onNavigate={onNavigate} />
       <ViewportDiagnostics />
-    </>
+    </ScrollSurfaceContext.Provider>
   )
 }
