@@ -6,13 +6,14 @@ brief, not a style bible. Vedanta's current judgment and evidence from
 using the site take precedence over this document, earlier prototypes,
 and the existing implementation.
 
-The current implementation direction is the
-[two-plane interface design system](./design-system.md): crisp containers at
-the screen surface, with luminous data rendered beneath them. Develop it
-progressively from the current production UI. The neutral behavioral shell may
-be refactored first to enforce viewport, safe-area, scrolling, and transition
-correctness. Do not infer a new visual shell or navigation design from the mood
-references in this brief.
+Keep the current visual design. The
+[two-plane interface design system](./design-system.md) remains an exploration
+direction: crisp containers at the screen surface, with luminous data beneath
+them. The next study should prioritize stepped expansion and structural
+handoff, with subtle fuzzy or emissive text optional. Expensive rays, light
+tracing, or a complete projected-light renderer are not prerequisites. Visual
+implementation remains paused. Neutral shell work may continue to enforce
+viewport, safe-area, scrolling, and transition correctness.
 
 The [frontend re-foundation plan](./plans/frontend-refoundation.md) governs
 how this language lands with live-data correctness, input, accessibility, and
@@ -221,8 +222,9 @@ or fiddly is failure.
   volume without pretending that light direction alone proves physical depth?
 - How should container arrival and data excitation synchronize in the eventual
   `pop → pop → pop` sequence?
-- Should resume/about disappear entirely, or should any public identity
-  information survive in a smaller non-portfolio form?
+- How should the reduced Workspace, Found Footy, and btop scope express this
+  language? About/resume, Spin Cycle, and Long Exposure are outside the
+  [supported frontend scope](./plans/frontend-refoundation.md#supported-scope).
 - Which display face creates a useful poetic register without weakening
   the instrument register or increasing font cost unnecessarily?
 - How much phosphor persistence reads as physical before it begins to

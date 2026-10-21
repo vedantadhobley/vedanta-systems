@@ -1,7 +1,7 @@
 # Frontend shell and layout stability
 
-Status: active. The neutral production shell extraction, shared geometry
-tokens, and opt-in viewport diagnostics are staged on the exploration branch.
+Status: active. The neutral shell extraction, shared geometry tokens, and
+opt-in viewport diagnostics have landed in source on the exploration branch.
 The contained scroll profile and shared layout transaction have not landed.
 
 This plan defines the behavior beneath the current visual language. It does
@@ -276,8 +276,9 @@ types, fixture status logic, or a specific icon library.
 
 ### 4. Migrate other structural changes
 
-- Adopt the shell in Spin Cycle, Long Exposure, btop, landing, and remaining
-  routes.
+- Adopt shared structural behavior in Workspace, btop, and shared overlays.
+  Spin Cycle, Long Exposure, and About/resume are outside the
+  [supported frontend scope](./frontend-refoundation.md#supported-scope).
 - Route-scope code and live providers while each surface moves.
 - Remove root-level and route-local scroll, viewport, and safe-area rules.
 

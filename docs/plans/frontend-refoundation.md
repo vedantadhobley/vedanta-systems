@@ -1,8 +1,9 @@
 # Frontend re-foundation
 
-Status: active. Found Footy's live-data foundation has landed. The shared
-shell and layout-stability foundation now precedes further visual component
-work.
+Status: active for scope, runtime, and neutral shell work. Found Footy's
+live-data foundation, shell wrapper, geometry tokens, and viewport diagnostics
+have landed in source. The shared layout transaction has not. Visual component
+implementation remains paused until the design is ready.
 
 This is the authoritative implementation plan for the frontend rewrite. The
 current production interface remains the behavioral baseline until a migrated
@@ -17,7 +18,7 @@ Build one frontend architecture that enforces four properties together:
    changes;
 2. input and accessibility behavior is explicit for touch, mouse, and
    keyboard;
-3. reusable source-owned components express the two-plane visual system; and
+3. reusable source-owned components support the reviewed visual language; and
 4. each route loads and runs only the code and data it owns.
 
 Visual clarity, immediate response, and operational usefulness are release
@@ -51,14 +52,34 @@ have narrower jobs:
 When these files conflict, current behavior decides present fact, this plan
 decides migration order, and the design brief decides the product constraint.
 
+## Supported scope
+
+The supported frontend is Workspace, Found Footy, and luv/joi btop under
+vedanta-systems. About/resume, Spin Cycle, and Long Exposure leave navigation
+and route rendering. Their browser source remains dormant; backend
+routes/services, data, and dependencies remain configured unchanged. This is a
+frontend scope cut, not a retirement or backend migration. The
+[architecture](../architecture.md#frontend-runtime) owns the
+runtime boundary. This slice is dev-only; production deployment requires
+separate approval.
+
+Photos is planned, not an implemented route. Agree its content, storage, and
+upload contract before selecting an integration or adding a surface.
+
+Keep the current visual design. The next exploration should focus on stepped
+expansion and structural handoff, with subtle fuzzy or emissive text as an
+optional study. Expensive rays, light tracing, or a complete projected-light
+renderer are not prerequisites. Exploration does not authorize visual
+implementation.
+
 ## Technology posture
 
 ### Retain React, Vite, and React Router
 
-React remains the right application model for this portal. Found Footy,
-Spin Cycle, Long Exposure, btop, and media playback all have stateful,
-asynchronous, route-specific interfaces. The audit found lifecycle, ownership,
-and component-boundary faults; it did not find a framework mismatch.
+React remains the right application model for this portal. Found Footy, btop,
+and media playback have stateful, asynchronous, route-specific interfaces. The
+audit found lifecycle, ownership, and component-boundary faults; it did not
+find a framework mismatch.
 
 Keep React 18, Vite, and React Router during the first Found Footy slice. Do
 not combine the rewrite with a framework or major-version migration without a
@@ -270,8 +291,11 @@ causes scroll lag or keeps the mobile radio awake fails the gate.
   btop retains its separate full-frame recovery contract.
 - Resolve the upcoming-preview policy question in the
   [timezone todo](../todo.md#found-footy--remaining-timezone-navigation).
-- **Landed for shared targets:** abort and generation-protect superseded
-  retained-event requests. Search request ownership remains open.
+- **Landed:** abort and generation-protect superseded retained-event and
+  search requests. Search ownership correction `a5cc915` is source/dev only;
+  its production release remains in the
+  [active TODO](../todo.md#now--found-footy-presentation-and-media-correctness).
+  Active-query revalidation and error/freshness feedback remain separate work.
 - **Validation remains open:** natural end-to-end fixture/event delivery and
   physical-device acceptance. Keep these tasks in the
   [active TODO](../todo.md), not in a duplicate release checklist here.
@@ -280,9 +304,12 @@ causes scroll lag or keeps the mobile radio awake fails the gate.
 
 ### 2. Establish the neutral shell and layout transaction
 
-- Extract viewport, scroll, safe-area, header, and bottom-navigation ownership
-  without changing the visual design or navigation hierarchy.
-- Add the viewport diagnostic and browser-mode acceptance harness.
+- **Landed:** extract the neutral shell wrapper, current header/navigation,
+  shared safe-area/occlusion tokens, and opt-in viewport diagnostics without a
+  visual redesign. This does not implement the contained scroll profile or
+  shared layout transaction.
+- Add the remaining browser-mode acceptance harness and physical-device
+  measurements from the [shell plan](./frontend-shell.md).
 - Replace Found Footy's route-local transient spacer with the shared dynamic
   region and layout transaction.
 - Reset competition, fixture, and event disclosure on every canonical date
@@ -307,6 +334,9 @@ causes scroll lag or keeps the mobile radio awake fails the gate.
 
 ### 4. Complete the Found Footy visual slice
 
+Paused until the design is ready. Prove stepped expansion and handoff first;
+do not make a projected-light renderer a gate for starting this slice.
+
 - Migrate one fixture through the container/data-plane anatomy first.
 - Cover compact, expanded, live, completed, staging, voided, searching,
   validating, extracting, empty, and search-highlight states.
@@ -320,21 +350,21 @@ causes scroll lag or keeps the mobile radio awake fails the gate.
 ### 5. Make route ownership complete
 
 - Lazy-load project surfaces and heavy modals.
-- Route-scope Spin Cycle and other project providers.
+- Keep providers and live connections inside the two supported project routes.
+  Do not restore Spin Cycle's global provider or modernize dormant surfaces.
 - Move the contribution animation off React's render clock, pause it offscreen,
   and add its reduced-motion state.
 - Remove global side effects and the `index.html` media mutation once component
   ownership replaces them.
 - Enable Strict Mode after provider effects are replay-safe.
 
-### 6. Migrate the remaining instruments
+### 6. Apply proven primitives to the remaining supported surfaces
 
-- Use btop as the dense-renderer and color-system case.
-- Rebuild Long Exposure's timeline with accessible interaction and correct
-  exchange time.
-- Migrate Spin Cycle and the remaining shared chrome.
-- Revisit the shell, navigation, resume, and About only after several real
-  project surfaces prove the component language.
+- Preserve both btop monitors as live instruments; use them to validate dense
+  data and useful color only when a real rendering need justifies the work.
+- Migrate Workspace and shared chrome after Found Footy proves the primitives.
+- Keep About/resume, Spin Cycle, and Long Exposure outside the migration plan.
+- Add Photos only after its contract and scope are agreed.
 
 ## Found Footy acceptance scenarios
 
@@ -387,8 +417,11 @@ The first route cannot ship until these scenarios pass:
 ## Non-goals for the first slice
 
 - A big-bang replacement of every route.
-- A new visual shell or navigation hierarchy. The neutral behavioral shell is
-  part of the first foundation.
+- A new visual shell. The neutral behavioral shell and supported-scope
+  navigation cut are independent of visual redesign.
+- Modernizing or deleting dormant About/resume, Spin Cycle, or Long Exposure
+  code, backend integrations, data, or dependencies.
+- Implementing Photos before its contract is agreed.
 - A React upgrade or framework migration.
 - Removing Tailwind or shadcn-related dependencies before their uses migrate.
 - Packaging the component system for hypothetical consumers.

@@ -52,10 +52,30 @@ port that didn't exist; fixed in commit `62ba907`).
 
 ## Frontend runtime
 
-The SPA statically imports the project browsers. Found Footy's provider is
-route-owned; Spin Cycle's provider still sits above the router and can fetch
-while another route is visible. Remaining lazy-loading/provider work belongs
-in the [frontend re-foundation plan](./plans/frontend-refoundation.md).
+The supported source/dev frontend exposes Workspace, Found Footy, and the
+vedanta-systems page with both luv and joi btop monitors. About/resume, Spin
+Cycle, and Long Exposure are removed from navigation and route rendering.
+Their browser components and contexts remain as dormant source. Backend
+routes/services, data, and dependencies remain configured unchanged and may
+still run; this frontend cut does not retire those integrations. Photos is
+planned, with no agreed content, storage, or upload contract.
+
+Legacy `/about/*` URLs replace-navigate to `/`; legacy
+`/workspace/spin-cycle/*` and `/workspace/long-exposure/*` URLs replace-navigate
+to `/workspace`. These redirects discard the old query and fragment rather
+than rendering a removed surface or preserving a dead history entry.
+
+The SPA still statically imports its supported project surfaces. Found Footy's
+provider is route-owned. Spin Cycle's global provider is no longer mounted,
+so it cannot start requests while a supported route is visible. The neutral
+shell wrapper, shared geometry tokens, and opt-in viewport diagnostics are in
+source; the contained scroll profile and shared layout transaction are not.
+Remaining runtime and component migration belongs in the
+[frontend re-foundation plan](./plans/frontend-refoundation.md).
+
+The scope cut is source/dev only. It does not change the production frontend
+or BFF; deployment remains a separate approved step documented in the release
+records.
 
 Found Footy's [live-data contract](./found-footy-live-data.md) owns snapshots,
 targeted SSE, foreground recovery, and independent selected/current dates.
@@ -76,21 +96,20 @@ Express on `vedanta-systems-{env}-api` reaches other projects over the
 | `vs-{env}-api` | `nats:4222` | live-feed bridge — subscribes `found-footy.<env>.>`, fans to SSE |
 | `vs-{env}-api` | `garage:3900` | video/download — follows the Go API's 302 to a presigned Garage URL and re-streams the bytes (Garage isn't browser-reachable) |
 
-**Pattern A (direct DB) — the remaining projects**, until each grows its
-own API:
+**Pattern A (direct DB) — retained integrations without a supported frontend**:
 
 | Caller | Callee | Network |
 |---|---|---|
 | `vs-{env}-api` | `spin-cycle-{env}-postgres` | `luv-{env}` |
 | `vs-{env}-api` | `long-exposure-{env}-postgres` | `luv-{env}` |
 
-Pattern B is the target for all of them; migration is tracked per project
-in `docs/todo.md`.
+Pattern B is required for new integrations. Modernizing the retained Pattern-A
+routes is outside the supported frontend plan.
 
 Found Footy has no direct MongoDB/MinIO peer. Long Exposure retains direct
-Postgres access until its own API exists; Spin Cycle's HTTP-proxy migration is
-deferred to its next data-surface change. Legal Tender is not surfaced and must
-use Pattern B when it lands.
+Postgres access; Spin Cycle's HTTP-proxy migration is not active work. A future
+scope decision must precede either migration. Legal Tender is not surfaced;
+any future integration must use Pattern B.
 
 ### Portal-owned external data — GitHub contributions
 

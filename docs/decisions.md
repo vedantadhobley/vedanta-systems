@@ -257,3 +257,39 @@ skipped without `NATS_TEST_URL`. Lint reports no errors and the same pre-existin
 Fast Refresh export warning in `FootyStreamContext.tsx`; strict zero-warning
 lint therefore still fails. No BFF/producer runtime, infrastructure, dependency,
 or production changes were made. This correction needs only a frontend release.
+
+## 2026-10-21 — narrow the supported frontend without retiring integrations
+
+The supported frontend is Workspace, Found Footy, and vedanta-systems with both
+luv and joi btop monitors. Remove About/resume, Spin Cycle, and Long Exposure
+from navigation, route rendering, and App imports. Unmount Spin Cycle's global
+provider so supported routes do not start its browser requests. Preserve the
+dormant browser source, backend routes/services, data, assets, and dependencies;
+the backend integrations remain configured unchanged and may still run.
+
+Legacy About URLs replace-navigate to `/`; Spin Cycle and Long Exposure URLs
+replace-navigate to `/workspace`, including nested paths. Drop old queries and
+fragments. This is a dev/source scope slice, not a production deployment,
+backend migration, or authorization to delete dormant work. The
+[architecture](./architecture.md#frontend-runtime) owns the runtime boundary.
+
+Stop planning modernization of the removed surfaces. Photos remains planned
+until its content, storage, and upload contract is agreed. Keep the existing
+visual design; prioritize stepped expansion/handoff and optional subtle
+fuzzy/emissive text in exploration. Expensive rays or light tracing are not a
+prerequisite, and visual implementation remains paused. The
+[refoundation plan](./plans/frontend-refoundation.md#supported-scope) owns scope
+and migration order; this decision does not change pending search deployment
+or physical-device acceptance.
+
+The [portal-scope browser regression](../tests/portal-scope.mjs) checks supported
+navigation, legacy redirects, and absence of Spin Cycle browser requests.
+It passes in desktop Chromium and mobile-sized WebKit with controlled Found
+Footy/btop transports, including retired API/module-load exclusion and active
+route stream mount/exit cleanup. Type-checking, zero-warning App lint, and the
+production asset build pass. These checks do not prove physical-phone or live
+producer acceptance; no production deployment occurred.
+
+Superseded deferred discoveries remain in the
+[retired frontend backlog](./history/2026-10-21-retired-frontend-backlog.md),
+not as scheduled modernization in the active TODO.

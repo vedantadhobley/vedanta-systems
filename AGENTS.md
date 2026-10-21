@@ -1,8 +1,13 @@
 # Vedanta Systems — Agent Context
 
-`vedanta.systems` is the public portal for Found Footy, Spin Cycle,
-Long Exposure, and luv/joi monitoring. This repo owns the React frontend and
-Express BFF. Workspace ingress, node deployment, and producers have other owners.
+`vedanta.systems` is the public portal for Workspace, Found Footy, and luv/joi
+monitoring under vedanta-systems. This repo owns the React frontend and Express
+BFF. Workspace ingress, node deployment, and producers have other owners.
+About/resume, Spin Cycle, and Long Exposure are outside the supported frontend
+scope. Their dormant source, backend integrations, and data remain intact;
+removing navigation is not permission to delete them. Photos is planned, with
+no agreed content, storage, or upload contract. The
+[architecture](./docs/architecture.md#frontend-runtime) owns these boundaries.
 
 Read [the documentation index](./docs/README.md) before searching the docs.
 Workspace-wide rules and cross-project routing live in
@@ -64,8 +69,9 @@ workspace's documented naming exception.
 - Express entry: `src/server/index.ts`; project routers:
   `src/server/routes/`. Route composition: `src/App.tsx`.
 - New project integrations use Pattern B: HTTP to the project's own API.
-  Do not add direct database peers. Spin Cycle and Long Exposure retain
-  documented Pattern-A debt until their owning migrations.
+  Do not add direct database peers. Spin Cycle and Long Exposure backend
+  integrations retain their documented Pattern-A boundaries unchanged; their
+  modernization is not active work.
 - Found Footy owns football meaning. The BFF preserves its public projection
   and handles transport/recovery; React owns display, timezone grouping,
   explicit-field sorting, disclosure, and browser lifecycle. Use the topic

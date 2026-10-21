@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
-import { useNavigate, useLocation, Routes, Route } from 'react-router-dom'
+import { useNavigate, useLocation, Navigate, Routes, Route } from 'react-router-dom'
 import { RiFolder2Line, RiFolder2Fill } from '@remixicon/react'
 import { GitHubContributionGraph } from '@/components/github-contribution-graph'
 import { AppShell } from '@/components/app-shell'
@@ -7,9 +7,6 @@ import { PathSegment } from '@/components/filesystem-nav'
 // Dormant composition option; see public/videos/README.md before retaining or removing it.
 // import { MoonBackground } from '@/components/moon-background'
 import { FoundFootyBrowser } from '@/components/found-footy-browser'
-import { SpinCycleBrowser } from '@/components/spin-cycle-browser'
-import { LongExposureBrowser } from '@/components/long-exposure-browser'
-import { ResumeViewer } from '@/components/resume-viewer'
 import { ProjectStatus } from '@/components/project-status'
 import { BtopMonitor } from '@/components/btop-monitor'
 import {
@@ -19,7 +16,6 @@ import {
   reflectFoundFootyVideoUrl,
 } from '@/lib/found-footy-route'
 import { FootyStreamProvider, useFootyStream } from '@/contexts/FootyStreamContext'
-import { SpinCycleStreamProvider, useSpinCycleStream } from '@/contexts/SpinCycleStreamContext'
 import { TimezoneProvider } from '@/contexts/timezone-context'
 import './App.css'
 
@@ -27,8 +23,6 @@ import './App.css'
 const projectGithubLinks: Record<string, string> = {
   '~/workspace/found-footy': 'https://github.com/vedantadhobley/found-footy',
   '~/workspace/vedanta-systems': 'https://github.com/vedantadhobley/vedanta-systems',
-  '~/workspace/spin-cycle': 'https://github.com/vedantadhobley/spin-cycle',
-  '~/workspace/long-exposure': 'https://github.com/vedantadhobley/long-exposure',
 }
 
 // Project descriptions for the workspace page
@@ -41,14 +35,6 @@ const projectDescriptions: Record<string, { name: string; blurb: string }> = {
     name: 'found-footy',
     blurb: 'Automated football goal clip aggregator. Monitors live fixtures, detects goals, and automatically finds and archives video clips from social media.'
   },
-  '~/workspace/spin-cycle': {
-    name: 'spin-cycle',
-    blurb: 'Automated news claim verification pipeline. Ingests transcripts, extracts claims, and delivers structured verdicts with full evidence chains.'
-  },
-  '~/workspace/long-exposure': {
-    name: 'long-exposure',
-    blurb: 'A full day of IEX market activity, rendered into something you can read. Parses the exchange\'s binary order-by-order feed nightly, detects notable microstructure events (halts, sweeps, layering, post-cancel clusters), and narrates them through a locally-hosted LLM.'
-  },
 }
 
 interface FolderContent {
@@ -60,13 +46,10 @@ interface FolderContent {
 const folderContents: Record<string, FolderContent[]> = {
   '~': [
     { name: 'workspace', path: '~/workspace', type: 'folder' },
-    { name: 'about', path: '~/about', type: 'folder' },
   ],
   '~/workspace': [
     { name: 'vedanta-systems', path: '~/workspace/vedanta-systems', type: 'folder' },
     { name: 'found-footy', path: '~/workspace/found-footy', type: 'folder' },
-    { name: 'long-exposure', path: '~/workspace/long-exposure', type: 'folder' },
-    { name: 'spin-cycle', path: '~/workspace/spin-cycle', type: 'folder' },
   ],
 }
 
@@ -101,25 +84,11 @@ function getPathSegmentsFromUrl(url: string): PathSegment[] {
       { name: 'workspace', path: '~/workspace', icon: 'folder' },
       { name: 'vedanta-systems', path: '~/workspace/vedanta-systems', icon: 'folder' }
     ],
-    '~/workspace/spin-cycle': [
-      { name: '~', path: '~', icon: 'home' },
-      { name: 'workspace', path: '~/workspace', icon: 'folder' },
-      { name: 'spin-cycle', path: '~/workspace/spin-cycle', icon: 'folder' }
-    ],
     '~/workspace/found-footy': [
       { name: '~', path: '~', icon: 'home' },
       { name: 'workspace', path: '~/workspace', icon: 'folder' },
       { name: 'found-footy', path: '~/workspace/found-footy', icon: 'folder' }
     ],
-    '~/workspace/long-exposure': [
-      { name: '~', path: '~', icon: 'home' },
-      { name: 'workspace', path: '~/workspace', icon: 'folder' },
-      { name: 'long-exposure', path: '~/workspace/long-exposure', icon: 'folder' }
-    ],
-    '~/about': [
-      { name: '~', path: '~', icon: 'home' },
-      { name: 'about', path: '~/about', icon: 'folder' }
-    ]
   }
 
   return pathMap[fsPath] || pathMap['~']
@@ -170,26 +139,6 @@ function DirectoryListing() {
             <FoundFootyRoute />
           )}
 
-          {/* Spin Cycle Browser - ~/workspace/spin-cycle */}
-          {fsPath === '~/workspace/spin-cycle' && (
-            <SpinCycleContent />
-          )}
-
-          {/* Long Exposure Browser - ~/workspace/long-exposure */}
-          {fsPath === '~/workspace/long-exposure' && (
-            <>
-              <ProjectStatus githubUrl={projectGithubLinks[fsPath]} />
-              <div className="mt-6">
-                <LongExposureBrowser />
-              </div>
-            </>
-          )}
-
-          {/* About page - Resume */}
-          {fsPath === '~/about' && (
-            <AboutContent />
-          )}
-
           {/* Vedanta Systems - btop system monitor */}
           {fsPath === '~/workspace/vedanta-systems' && (
             <>
@@ -199,13 +148,6 @@ function DirectoryListing() {
               <BtopMonitor className="mt-4" label="luv" apiPrefix="/api/btop/luv" />
               <BtopMonitor className="mt-4" label="joi" apiPrefix="/api/btop/joi" />
             </>
-          )}
-
-          {/* Other project pages - just show GitHub link */}
-          {fsPath !== '~/workspace/found-footy' && fsPath !== '~/workspace/spin-cycle' && fsPath !== '~/workspace/vedanta-systems' && fsPath !== '~/workspace/long-exposure' && projectGithubLinks[fsPath] && (
-            <ProjectStatus
-              githubUrl={projectGithubLinks[fsPath]}
-            />
           )}
 
           {/* Folder Contents - Terminal style listing */}
@@ -267,13 +209,6 @@ function DirectoryListing() {
           )}
         </div>
     </AppShell>
-  )
-}
-
-// About page content component
-function AboutContent() {
-  return (
-    <ResumeViewer pdfUrl="/Vedanta_Dhobley_Resume_20260327.pdf?v=1" />
   )
 }
 
@@ -390,43 +325,16 @@ function FoundFootyContent() {
   )
 }
 
-// SpinCycle content component - rendered inside DirectoryListing
-function SpinCycleContent() {
-  const {
-    transcripts,
-    isBackendOnline,
-    isLoading,
-    lastUpdate,
-    fetchClaimDetail,
-  } = useSpinCycleStream()
-
-  return (
-    <>
-      <ProjectStatus
-        githubUrl="https://github.com/vedantadhobley/spin-cycle"
-        isConnected={isBackendOnline}
-      />
-      <SpinCycleBrowser
-        transcripts={transcripts}
-        isConnected={isBackendOnline}
-        isLoading={isLoading}
-        lastUpdate={lastUpdate}
-        fetchClaimDetail={fetchClaimDetail}
-      />
-    </>
-  )
-}
-
 function App() {
   return (
     <TimezoneProvider>
-      <SpinCycleStreamProvider>
-        {/* TODO: Re-enable moon background video when performance issues are resolved */}
-        {/* <MoonBackground /> */}
-        <Routes>
-          <Route path="*" element={<DirectoryListing />} />
-        </Routes>
-      </SpinCycleStreamProvider>
+      <Routes>
+        {/* Old bookmarks resolve to the surviving directory, without old query state. */}
+        <Route path="/about/*" element={<Navigate to="/" replace />} />
+        <Route path="/workspace/spin-cycle/*" element={<Navigate to="/workspace" replace />} />
+        <Route path="/workspace/long-exposure/*" element={<Navigate to="/workspace" replace />} />
+        <Route path="*" element={<DirectoryListing />} />
+      </Routes>
     </TimezoneProvider>
   )
 }
