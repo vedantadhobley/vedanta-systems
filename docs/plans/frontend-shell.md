@@ -3,7 +3,10 @@
 Status: active. The neutral shell extraction, shared geometry tokens, and
 opt-in viewport diagnostics have landed in source on the exploration branch.
 Found Footy's shared dynamic-region transaction is implemented in source/dev.
-The contained scroll profile has not landed; document scrolling remains active.
+The contained profile is now a dev preview: fine-pointer/hover sessions use it
+by default, and touch sessions can opt in explicitly. Production builds and
+ordinary touch sessions still use document scrolling. Physical-phone acceptance
+and production promotion remain separate gates.
 
 This plan defines the behavior beneath the current visual language. It does
 not select a new navigation hierarchy, font, icon set, color system, or
@@ -68,12 +71,13 @@ not replace it with a simulated scrollbar.
 
 ### Contained application profile
 
-Desktop browsers and installed standalone web apps use a viewport-height grid:
+The dev shell uses a viewport-height grid:
 
 ```text
 application shell
-├── optional fixed header region
 ├── main scroll surface: minmax(0, 1fr), overflow: auto
+│   ├── universal header (scrolls with the page)
+│   └── contribution bar and route content
 └── bottom navigation plus bottom safe-area filler
 ```
 
@@ -83,10 +87,32 @@ scroll surface. The main scrollbar therefore ends above the navigation.
 profile must still pass physical iPhone keyboard, rotation, resume, and
 history tests before it replaces document scrolling there.
 
-Profile selection uses installed display mode and stable environment
-capabilities. Component interaction must still follow the active pointer type;
-the shell profile is not permission to classify every wide screen as mouse or
-every narrow screen as touch.
+In dev, `(hover: hover) and (pointer: fine)` selects this profile. A narrow mouse
+window still uses it; a wide touch screen does not. The choice is stable for
+the mounted shell, including ordinary route/date navigation and resizing.
+Component interaction still follows the actual pointer type.
+
+For explicit comparison, load `?scrollProfile=contained` or
+`?scrollProfile=document` on the existing dev frontend. Add `&layoutDebug=1`
+to inspect the active scroll owner and safe areas. These profile overrides are
+ignored by production builds. They are read at shell mount, not preserved in
+shared video URLs; add the option again when doing a fresh preview load.
+Standalone mobile remains on document scrolling unless explicitly previewed.
+
+The content surface is keyboard-focusable and named `Page content`. Native
+wheel, keyboard, focus scrolling, and scrollbar drag remain browser operations.
+Bottom navigation and diagnostics consume the same shell-provided scroll owner;
+the retained-space component uses that owner's viewport bottom, excluding nav.
+The surface has no transforms or paint containment, so existing fixed video
+and README overlays retain viewport positioning. Their shared-dialog migration
+remains separate work.
+
+Cross-path navigation starts at the top. Back/Forward restores a session-local
+offset for the contained surface (up to 100 history entries). Restoration uses
+the currently rendered extent; it does not replay old disclosure or wait for
+asynchronous data to recreate a former page. Same-path date and video URL
+changes do not trigger shell scrolling. Document-profile restoration remains
+browser-owned.
 
 ## Safe-area and bottom-navigation ownership
 
@@ -289,8 +315,9 @@ types, fixture status logic, or a specific icon library.
 - [x] Extract the current header and bottom navigation into `AppShell` without a
   visual redesign.
 - [x] Centralize safe-area and bottom-occlusion tokens.
-- Implement the contained profile behind an explicit development switch.
-- Verify that its scrollbar ends above the navigation and that short routes do
+- [x] Implement the contained profile behind a development gate with explicit
+  profile overrides and a fine-pointer default.
+- [x] Verify that its scrollbar ends above the navigation and that short routes do
   not acquire false overflow.
 - Enable the contained profile per environment only after its acceptance
   matrix passes.

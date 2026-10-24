@@ -60,7 +60,8 @@ export class DynamicRegion extends Component<{ children: ReactNode }> {
 
   private releaseOutsideViewport = () => {
     const spacer = this.spacer.current
-    if (spacer && spacer.getBoundingClientRect().top >= this.context.read().viewportHeight) {
+    const { viewportTop, viewportHeight } = this.context.read()
+    if (spacer && spacer.getBoundingClientRect().top >= viewportTop + viewportHeight) {
       spacer.style.height = '0px'
     }
   }

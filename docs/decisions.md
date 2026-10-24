@@ -346,3 +346,31 @@ The main entry bundle measures 237.04 kB (75.63 kB gzip), compared with the
 preceding scope slice's 961.40 kB (282.52 kB gzip). This is the entry JavaScript
 file, not total route transfer size: project/diagram chunks now load on demand.
 Existing large-chunk and stale browser-data build warnings remain.
+
+## 2026-10-23 — preview contained scrolling without changing production
+
+Keep the universal header in scrolling content. Give bottom navigation its
+own row in a viewport-height grid so the native content scrollbar ends at the
+navigation's top edge. Do not simulate a scrollbar or apply a visual redesign.
+
+Enable this profile in dev for fine-pointer/hover sessions. Keep document
+scrolling for ordinary touch sessions and production builds; explicit dev
+query overrides permit comparison and physical-phone preview. Select once
+per shell mount, not at a viewport-width breakpoint. The
+[shell plan](./plans/frontend-shell.md#contained-application-profile) owns the
+profile and history contract.
+
+The shell supplies the active scroll owner to retained-space handling,
+scroll-to-top, and diagnostics. Found Footy's existing commit-bound geometry
+continues to preserve its result boundary. Native document history does not
+restore a nested scroll surface, so contained cross-path Back/Forward uses a
+bounded session-local offset map. Same-path date and video navigation remain
+outside shell restoration. Restore against current extent, without inventing
+old disclosure state or retrying against asynchronous content.
+
+The [browser checks](../tests/layout-stability/README.md) cover both scroll
+profiles, short routes, native desktop input, the navigation boundary, retained
+space, and cross-path history. Type-check, scoped lint, and the production
+asset build pass. Existing build warnings remain. This is dev acceptance, not
+physical-iPhone acceptance or production deployment; mobile browser bars,
+keyboard, momentum, rotation, and installed-app behavior remain device gates.

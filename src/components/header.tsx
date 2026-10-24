@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { FileSystemNav, PathSegment } from './filesystem-nav'
 import { RiSkipUpLine, RiSkipUpFill } from '@remixicon/react'
 import { useTimezone } from '@/contexts/timezone-context'
+import { ScrollSurfaceContext } from '@/contexts/scroll-surface'
 
 /**
  * CSS-based button styles - no React state for hover/active, pure CSS handles it
@@ -126,6 +127,7 @@ export function Header({ onNavigate }: HeaderProps) {
 }
 
 export function BottomNav({ currentPath, onNavigate }: HeaderProps) {
+  const scrollSurface = useContext(ScrollSurfaceContext)
   const [iconSize, setIconSize] = useState(window.innerWidth >= 768 ? 20 : 16)
 
   useEffect(() => {
@@ -137,7 +139,7 @@ export function BottomNav({ currentPath, onNavigate }: HeaderProps) {
   }, [])
 
   const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    scrollSurface.scrollTo(0, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
   }
 
   return (
@@ -145,7 +147,7 @@ export function BottomNav({ currentPath, onNavigate }: HeaderProps) {
       {/* Global nav-btn styles */}
       <style dangerouslySetInnerHTML={{ __html: navButtonStyles }} />
       <nav 
-        className="site-bottom-nav fixed bottom-0 left-0 right-0 border-t border-corpo-border bg-black"
+        className="site-bottom-nav border-t border-corpo-border bg-black"
         style={{ 
           zIndex: 9999,
           WebkitTextSizeAdjust: '100%',

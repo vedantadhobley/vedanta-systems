@@ -3,9 +3,10 @@
 Status: active for scope, runtime, and neutral shell work. Found Footy's
 live-data foundation, shell wrapper, geometry tokens, and viewport diagnostics
 have landed in source. Supported routes now load lazily, and Found Footy's
-dynamic region owns committed layout changes. Contained scrolling and shared
-dialog behavior remain unfinished. Visual implementation remains paused until
-the design is ready.
+dynamic region owns committed layout changes. Contained scrolling is available
+in dev for desktop and explicit phone previews; physical-device acceptance and
+production promotion remain open. Shared dialog behavior is unfinished. Visual
+implementation remains paused until the design is ready.
 
 This is the authoritative implementation plan for the frontend rewrite. The
 current production interface remains the behavioral baseline until a migrated
@@ -308,7 +309,8 @@ causes scroll lag or keeps the mobile radio awake fails the gate.
 
 - **Landed:** extract the neutral shell wrapper, current header/navigation,
   shared safe-area/occlusion tokens, and opt-in viewport diagnostics without a
-  visual redesign. The contained scroll profile remains unfinished.
+  visual redesign. The contained scroll profile is now available in dev under
+  the [shell preview contract](./frontend-shell.md#contained-application-profile).
 - Add the remaining browser-mode acceptance harness and physical-device
   measurements from the [shell plan](./frontend-shell.md).
 - **Landed in source/dev:** replace Found Footy's route-local transient spacer

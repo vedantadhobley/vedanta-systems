@@ -5,6 +5,8 @@ import { fixtures as calendarFixtures } from '../found-footy-connectivity/calend
 const { chromium, webkit } = createRequire('/opt/browser/package.json')('playwright')
 const baseUrl = process.env.FOOTY_BROWSER_URL
 if (!baseUrl) throw new Error('FOOTY_BROWSER_URL is required')
+const profile = process.env.LAYOUT_PROFILE ?? 'document'
+assert.ok(['document', 'contained'].includes(profile), `Unknown LAYOUT_PROFILE: ${profile}`)
 
 const selectedDate = '2026-10-05'
 const sameLeagueDate = '2026-10-06'
@@ -79,9 +81,16 @@ function expectStable(before, samples, label) {
   assert.ok(samples.length >= 2, `${label}: capture before and after frames`)
   for (const [index, sample] of samples.entries()) {
     assert.ok(sample, `${label}: dynamic region remains mounted (frame ${index})`)
-    near(sample.scrollTop, before.scrollTop, `${label}: document position (frame ${index})`)
+    near(sample.scrollTop, before.scrollTop, `${label}: scroll-owner position (frame ${index})`)
     near(sample.boundaryTop, before.boundaryTop, `${label}: result boundary (frame ${index})`)
     near(sample.controlsTop, before.controlsTop, `${label}: date/search controls (frame ${index})`)
+    if (profile === 'contained') {
+      near(sample.viewportTop, 0, `${label}: viewport top (frame ${index})`)
+      near(sample.viewportBottom, sample.navTop, `${label}: navigation boundary (frame ${index})`)
+      near(sample.documentScrollTop, 0, `${label}: outer document position (frame ${index})`)
+      assert.ok(sample.documentScrollHeight <= sample.documentViewportHeight + tolerance,
+        `${label}: no outer document overflow (frame ${index})`)
+    }
   }
 }
 // DOM activation deliberately avoids Playwright's scroll-into-view. The
@@ -94,10 +103,13 @@ const setQueryWithoutScrolling = (page, query) => page.getByPlaceholder('Search 
     input.dispatchEvent(new Event('input', { bubbles: true }))
   }, query)
 async function nearBottom(page) {
-  await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight - innerHeight - 180))
+  await page.evaluate(() => {
+    const geometry = window.__measureLayout()
+    window.__layoutScrollTo(geometry.scrollHeight - geometry.viewportHeight - 180)
+  })
   await frames(page)
   const geometry = await measure(page)
-  assert.ok(geometry.scrollTop > 500, 'fixture window must create a real document scroll range')
+  assert.ok(geometry.scrollTop > 500, 'fixture window must create a real active-owner scroll range')
   return geometry
 }
 async function openLongLeague(page) {
@@ -145,16 +157,28 @@ async function run(engine, name, options, scenario) {
       }
       close() { this.closed = true }
     }
+    window.__layoutScrollOwner = () => {
+      const surface = document.querySelector('[data-shell-scroll-profile]')
+      return surface?.dataset.shellScrollProfile === 'contained' ? surface : document.scrollingElement
+    }
+    window.__layoutScrollTo = top => window.__layoutScrollOwner().scrollTo({ top, behavior: 'instant' })
+    window.__layoutScrollBy = top => window.__layoutScrollOwner().scrollBy({ top, behavior: 'instant' })
     window.__measureLayout = () => {
       const region = document.querySelector('[data-dynamic-region]')
       const content = region?.querySelector('[data-dynamic-content]')
       const spacer = region?.querySelector('[data-layout-spacer]')
       if (!region || !content || !spacer) return null
       const controls = region.previousElementSibling
+      const owner = window.__layoutScrollOwner()
       const root = document.scrollingElement
       const rect = element => element.getBoundingClientRect()
+      const viewportTop = owner === root ? 0 : rect(owner).top
+      const nav = document.querySelector('.site-bottom-nav')
       return {
-        scrollTop: root.scrollTop, scrollHeight: root.scrollHeight, viewportHeight: root.clientHeight,
+        scrollTop: owner.scrollTop, scrollHeight: owner.scrollHeight, viewportHeight: owner.clientHeight,
+        viewportTop, viewportBottom: viewportTop + owner.clientHeight,
+        documentScrollTop: root.scrollTop, documentScrollHeight: root.scrollHeight,
+        documentViewportHeight: root.clientHeight, navTop: rect(nav).top,
         boundaryTop: rect(region).top, regionHeight: rect(region).height,
         contentHeight: rect(content).height,
         controlsTop: controls ? rect(controls).top : null,
@@ -178,14 +202,23 @@ async function run(engine, name, options, scenario) {
     const url = new URL(baseUrl)
     url.search = ''
     url.searchParams.set('d', selectedDate)
+    url.searchParams.set('scrollProfile', profile)
     await page.goto(url.href, { waitUntil: 'domcontentloaded' })
     await page.evaluate(() => window.__initialFootyPageShown)
     await page.getByRole('button', { name: /Spain - La Liga/ }).waitFor({ timeout: 20_000 })
     await page.waitForFunction(() => window.__footyStreams.some(stream => !stream.closed))
     await frames(page)
     assert.equal(await page.locator('[data-dynamic-region]').count(), 1)
-    assert.equal(await page.locator('[data-shell-scroll-profile]').getAttribute('data-shell-scroll-profile'), 'document')
+    assert.equal(await page.locator('[data-shell-scroll-profile]').getAttribute('data-shell-scroll-profile'), profile)
     assert.equal(await page.evaluate(() => document.scrollingElement === document.documentElement), true)
+    if (profile === 'contained') {
+      const geometry = await measure(page)
+      near(geometry.viewportTop, 0, 'contained viewport starts at the top')
+      near(geometry.viewportBottom, geometry.navTop, 'contained scrollbar ends at the navigation boundary')
+      near(geometry.documentScrollTop, 0, 'outer document does not scroll')
+      assert.ok(geometry.documentScrollHeight <= geometry.documentViewportHeight + tolerance,
+        'contained profile leaves no outer document overflow')
+    }
 
     if (scenario === 'collapse') {
       const expanded = await openLongLeague(page)
@@ -204,7 +237,7 @@ async function run(engine, name, options, scenario) {
       // Playwright intentionally rejects wheel input in mobile WebKit. Keep
       // its document-scrolling check, without claiming native touch delivery.
       const scrollDown = delta => name === 'webkit-mobile'
-        ? page.evaluate(delta => window.scrollBy(0, delta), delta)
+        ? page.evaluate(delta => window.__layoutScrollBy(delta), delta)
         : page.mouse.wheel(0, delta)
       await scrollDown(48)
       await frames(page, 6)
@@ -213,9 +246,9 @@ async function run(engine, name, options, scenario) {
       traces.push({ operation: 'wheel-down', samples: downTrace })
       for (let index = 1; index < downTrace.length; index++) {
         assert.ok(downTrace[index].scrollTop >= downTrace[index - 1].scrollTop - tolerance,
-          'native downward scrolling cannot reverse document scroll')
+          'native downward scrolling cannot reverse active-owner scroll')
       }
-      assert.ok(downTrace.at(-1).scrollTop > downStart.scrollTop + 10, 'native scrolling moves the document down')
+      assert.ok(downTrace.at(-1).scrollTop > downStart.scrollTop + 10, 'native scrolling moves the active owner down')
       assert.ok(downTrace.at(-1).spacerHeight > 0, 'scrolling down cannot consume visible retained extent')
 
       // A few repeated transactions while retained extent is visible must
@@ -233,24 +266,24 @@ async function run(engine, name, options, scenario) {
         expectStable(beforeCollapse, repeatTrace, `repeat ${index + 1} collapse`)
         const geometry = repeatTrace.at(-1)
         assert.ok(geometry.regionHeight <= expanded.regionHeight + tolerance, 'repeated operations cannot grow retained extent')
-        assert.ok(geometry.scrollHeight <= expanded.scrollHeight + tolerance, 'repeated operations cannot grow document extent')
+        assert.ok(geometry.scrollHeight <= expanded.scrollHeight + tolerance, 'repeated operations cannot grow scroll-owner extent')
       }
 
       const retained = await measure(page)
-      const releaseAt = Math.max(0, retained.spacerTop + retained.scrollTop - retained.viewportHeight - 24)
+      const releaseAt = Math.max(0, retained.spacerTop + retained.scrollTop - retained.viewportTop - retained.viewportHeight - 24)
       assert.ok(releaseAt > 0, 'real competition headers allow spacer to pass fully below the viewport')
       // Stop just before the release boundary first. A partially visible
       // spacer must remain intact, including while scrolling upwards.
-      await page.evaluate(y => window.scrollTo(0, y), releaseAt + 48)
+      await page.evaluate(y => window.__layoutScrollTo(y), releaseAt + 48)
       await frames(page)
       const partial = await measure(page)
-      assert.ok(partial.spacerTop < partial.viewportHeight, 'spacer is still partially visible')
+      assert.ok(partial.spacerTop < partial.viewportBottom, 'spacer is still partially visible')
       near(partial.spacerHeight, retained.spacerHeight, 'upward scrolling retains visible extent')
-      await page.evaluate(y => window.scrollTo(0, y), releaseAt)
+      await page.evaluate(y => window.__layoutScrollTo(y), releaseAt)
       await page.waitForFunction(() => window.__measureLayout().spacerHeight === 0)
       await frames(page)
       const released = await measure(page)
-      near(released.scrollTop, releaseAt, 'offscreen spacer release does not snap the document')
+      near(released.scrollTop, releaseAt, 'offscreen spacer release does not snap the active owner')
       near(released.controlsTop, retained.controlsTop + retained.scrollTop - releaseAt, 'release does not move stable controls')
       assert.ok(released.scrollHeight < retained.scrollHeight - 500, 'release removes temporary overflow')
 
@@ -258,11 +291,11 @@ async function run(engine, name, options, scenario) {
       await activate(page.getByRole('button', { name: /Spain - La Liga/ }))
       await frames(page)
       const resizeRetained = await measure(page)
-      const partialAt = resizeRetained.spacerTop + resizeRetained.scrollTop - resizeRetained.viewportHeight + 24
-      await page.evaluate(y => window.scrollTo(0, y), partialAt)
+      const partialAt = resizeRetained.spacerTop + resizeRetained.scrollTop - resizeRetained.viewportTop - resizeRetained.viewportHeight + 24
+      await page.evaluate(y => window.__layoutScrollTo(y), partialAt)
       await frames(page)
       const beforeResize = await beginProbe(page)
-      assert.ok(beforeResize.spacerHeight > 0 && beforeResize.spacerTop < beforeResize.viewportHeight,
+      assert.ok(beforeResize.spacerHeight > 0 && beforeResize.spacerTop < beforeResize.viewportBottom,
         'resize starts with retained spacer still intersecting the viewport')
       await page.setViewportSize({ ...options.viewport, height: options.viewport.height - 80 })
       await page.waitForFunction(() => window.__measureLayout().spacerHeight === 0)
@@ -318,6 +351,9 @@ async function run(engine, name, options, scenario) {
       await activate(page.getByRole('button', { name: 'Search', exact: true }))
       await page.getByPlaceholder('Search teams, players...').fill('long')
       await page.getByText(`${longSearch.length} fixtures found`, { exact: true }).waitFor()
+      // The offscreen update below tests structural layout, not a browser's
+      // native reveal of a still-focused input (notably contained WebKit).
+      await page.getByPlaceholder('Search teams, players...').evaluate(input => input.blur())
       await nearBottom(page)
       const before = await beginProbe(page)
       const shortRequest = page.waitForRequest(request =>
@@ -348,21 +384,23 @@ async function run(engine, name, options, scenario) {
     await page.locator('[data-dynamic-region]').waitFor({ state: 'detached' })
     await frames(page)
     const home = await page.evaluate(() => ({
-      scrollTop: document.scrollingElement.scrollTop,
-      scrollHeight: document.scrollingElement.scrollHeight,
-      viewportHeight: document.scrollingElement.clientHeight,
+      profile: document.querySelector('[data-shell-scroll-profile]').dataset.shellScrollProfile,
+      scrollTop: window.__layoutScrollOwner().scrollTop,
+      scrollHeight: window.__layoutScrollOwner().scrollHeight,
+      viewportHeight: window.__layoutScrollOwner().clientHeight,
       spacers: document.querySelectorAll('[data-layout-spacer]').length,
       oldTransitionClass: document.documentElement.classList.contains('scroll-space-transition'),
     }))
     assert.equal(home.spacers, 0, 'route exit removes retained region extent')
+    assert.equal(home.profile, profile, 'SPA navigation retains the shell profile after removing its query override')
     assert.equal(home.oldTransitionClass, false, 'route exit leaves no root transition override')
     near(home.scrollTop, 0, 'home is not left scrolled into temporary extent')
     assert.ok(home.scrollHeight <= home.viewportHeight + tolerance, `home has no false vertical overflow: ${JSON.stringify(home)}`)
     assert.deepEqual(errors, [])
-    console.log(`PASS ${name} layout ${scenario}`)
+    console.log(`PASS ${name} ${profile} layout ${scenario}`)
   } catch (error) {
     console.error(JSON.stringify({
-      name, scenario, error: error.message, url: page.url(), errors, snapshotRequests,
+      name, profile, scenario, error: error.message, url: page.url(), errors, snapshotRequests,
       geometry: await measure(page).catch(() => null), traces,
       text: (await page.locator('body').innerText().catch(() => '')).slice(0, 1800),
     }))

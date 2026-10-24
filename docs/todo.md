@@ -131,7 +131,8 @@ marking the behavior validated, verify on a physical iPhone that:
 The production correction is an interim baseline, not the final shared shell.
 The neutral shell wrapper, shared geometry tokens, opt-in diagnostics, lazy
 supported routes, and Found Footy's dynamic-region layout transaction have
-landed in source. The contained scroll profile remains unfinished. Next:
+landed in source. Contained scrolling is available in dev; physical-device
+acceptance and production promotion remain open. Next:
 
 - [ ] Verify held press, release, and touch cancellation on physical iPhone
   Safari/Chrome after the snap-feedback change. The
@@ -142,8 +143,10 @@ landed in source. The contained scroll profile remains unfinished. Next:
   as primitives migrate. Record input, hit-area, focus, context, text-scaling,
   state-feedback, and reduced-effect evidence; adopting the guidelines does
   not mark existing components as validated.
-- [ ] add desktop scroll-owner and structural-transition browser tests;
-- [ ] prototype the contained desktop and standalone scroll surface;
+- [ ] Review the contained dev shell on desktop and use its explicit phone/
+  standalone preview for keyboard, safe-area, rotation, and browser-chrome
+  acceptance before promoting it. See the
+  [profile contract](./plans/frontend-shell.md#contained-application-profile).
 - [ ] Review the source/dev layout transaction on a physical phone before
   production; the [shell contract](./plans/frontend-shell.md#current-layout-stability-transaction)
   owns the boundary guarantee and browser acceptance.

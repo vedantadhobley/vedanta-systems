@@ -77,7 +77,10 @@ export async function testVideoUrl(engine, name, options, baseUrl) {
         total: window.__footyStreams.length,
         active: window.__footyStreams.filter(stream => !stream.closed).length,
       }))
-      const scrollY = () => page.evaluate(() => window.scrollY)
+      const scrollY = () => page.evaluate(() => {
+        const contained = document.querySelector('[data-shell-scroll-profile="contained"]')
+        return (contained ?? document.scrollingElement).scrollTop
+      })
       try {
         await page.goto(url.href, { waitUntil: 'domcontentloaded' })
         await page.clock.runFor(1000)
@@ -113,7 +116,7 @@ export async function testVideoUrl(engine, name, options, baseUrl) {
         assert.equal(cleanUrl.searchParams.get('d'), selected === day ? null : selected)
         await selection().waitFor()
         assert.equal(await clip().count(), 1, 'dismissal must preserve every disclosure, including retained context')
-        assert.equal(await scrollY(), originalScroll, 'opening and dismissing must not move the document')
+        assert.equal(await scrollY(), originalScroll, 'opening and dismissing must not move the active scroll surface')
         assert.deepEqual(await historyState(), originalHistory, 'dismissal preserves history length and router metadata')
         assert.deepEqual(await streamState(), originalStreams, 'dismissal must not restart SSE')
         assert.equal(snapshots, originalSnapshots, 'dismissal is not a snapshot or date change')

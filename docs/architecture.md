@@ -73,7 +73,9 @@ Spin Cycle's global provider is no longer mounted,
 so it cannot start requests while a supported route is visible. The neutral
 shell wrapper, shared geometry tokens, and opt-in viewport diagnostics are in
 source. Found Footy's shared `DynamicRegion` preserves its results boundary
-across commits; the contained scroll profile remains unfinished. See the
+across commits. Dev fine-pointer sessions use a contained scroll surface above
+navigation; touch sessions and production builds retain document scrolling.
+The universal header scrolls inside either profile. See the
 [shell contract](./plans/frontend-shell.md#current-layout-stability-transaction).
 Remaining runtime and component migration belongs in the
 [frontend re-foundation plan](./plans/frontend-refoundation.md).

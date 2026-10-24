@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigationType } from 'react-router-dom'
 import type { PathSegment } from './filesystem-nav'
 import { BottomNav, Header } from './header'
 import { ViewportDiagnostics } from './dev/viewport-diagnostics'
-import { documentScrollSurface, ScrollSurfaceContext } from '@/contexts/scroll-surface'
+import { containedScrollSurface, documentScrollSurface, ScrollSurfaceContext } from '@/contexts/scroll-surface'
 
 interface AppShellProps {
   children: ReactNode
@@ -10,22 +11,71 @@ interface AppShellProps {
   onNavigate: (path: string) => void
 }
 
-/**
- * Owns the current production viewport, header, and bottom navigation.
- *
- * The document remains the vertical scroll owner until the contained shell
- * profile passes its desktop and physical-device acceptance matrix.
- */
-export function AppShell({ children, currentPath, onNavigate }: AppShellProps) {
-  return (
-    <ScrollSurfaceContext.Provider value={documentScrollSurface}>
-      <div className="content-scroll" data-shell-scroll-profile="document">
-        <Header currentPath={currentPath} onNavigate={onNavigate} />
-        {children}
-      </div>
+function initialProfile(): 'document' | 'contained' {
+  // Keep production and ordinary touch tabs on the accepted document profile.
+  // The override allows physical-phone/standalone testing on the real dev app.
+  if (!import.meta.env.DEV) return 'document'
+  const override = new URLSearchParams(window.location.search).get('scrollProfile')
+  if (override === 'contained' || override === 'document') return override
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    ? 'contained' : 'document'
+}
 
-      <BottomNav currentPath={currentPath} onNavigate={onNavigate} />
-      <ViewportDiagnostics />
+/** The shell alone selects the scroll owner; the header remains inside it. */
+export function AppShell({ children, currentPath, onNavigate }: AppShellProps) {
+  const location = useLocation()
+  const navigationType = useNavigationType()
+  const [profile] = useState(initialProfile)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const surface = useMemo(() => profile === 'contained'
+    ? containedScrollSurface(() => contentRef.current)
+    : documentScrollSurface, [profile])
+  const previousPath = useRef(location.pathname)
+  const activeEntry = useRef(location.key)
+  const positions = useRef(new Map<string, number>())
+
+  useLayoutEffect(() => {
+    if (profile !== 'contained') return
+    return surface.subscribe(() => {
+      positions.current.set(activeEntry.current, surface.read().top)
+    })
+  }, [profile, surface])
+
+  useLayoutEffect(() => {
+    activeEntry.current = location.key
+    if (profile === 'contained') {
+      // Native document restoration does not restore this nested scroll owner.
+      // Same-path date and video navigation remain owned by the route/region.
+      if (previousPath.current !== location.pathname) {
+        surface.scrollTo(navigationType === 'POP' ? positions.current.get(location.key) ?? 0 : 0)
+      }
+      positions.current.set(location.key, surface.read().top)
+      // Session-local offsets only; never retain an unbounded navigation log.
+      if (positions.current.size > 100) {
+        positions.current.delete(positions.current.keys().next().value!)
+      }
+    }
+    previousPath.current = location.pathname
+  }, [location.key, location.pathname, navigationType, profile, surface])
+
+  return (
+    <ScrollSurfaceContext.Provider value={surface}>
+      <div className={profile === 'contained' ? 'app-shell app-shell-contained' : 'app-shell app-shell-document'}>
+        <div
+          ref={contentRef}
+          className="content-scroll"
+          data-shell-scroll-profile={profile}
+          tabIndex={profile === 'contained' ? 0 : undefined}
+          role={profile === 'contained' ? 'region' : undefined}
+          aria-label={profile === 'contained' ? 'Page content' : undefined}
+        >
+          <Header currentPath={currentPath} onNavigate={onNavigate} />
+          {children}
+        </div>
+
+        <BottomNav currentPath={currentPath} onNavigate={onNavigate} />
+        <ViewportDiagnostics />
+      </div>
     </ScrollSurfaceContext.Provider>
   )
 }

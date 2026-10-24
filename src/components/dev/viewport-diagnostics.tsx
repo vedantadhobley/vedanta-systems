@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import { ScrollSurfaceContext, type ScrollSurface } from '@/contexts/scroll-surface'
 
 interface NavigatorWithStandalone extends Navigator {
   standalone?: boolean
@@ -50,9 +51,9 @@ function scrollOwnerName(owner: Element | null): string {
   return 'none'
 }
 
-function collectSnapshot(probe: HTMLDivElement): ViewportSnapshot {
+function collectSnapshot(probe: HTMLDivElement, surface: ScrollSurface): ViewportSnapshot {
   const probeStyle = window.getComputedStyle(probe)
-  const owner = document.scrollingElement as HTMLElement | null
+  const owner = surface.element()
   const navOcclusion = elementHeight('.site-bottom-nav')
   const navRow = elementHeight('.site-bottom-nav-content')
   const visualViewport = window.visualViewport
@@ -92,6 +93,7 @@ function Metric({ label, value }: { label: string; value: number | string | null
  * Enable it explicitly with `?layoutDebug=1`; no values leave the browser.
  */
 export function ViewportDiagnostics() {
+  const surface = useContext(ScrollSurfaceContext)
   const location = useLocation()
   const probeRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<number | null>(null)
@@ -102,9 +104,9 @@ export function ViewportDiagnostics() {
     if (frameRef.current !== null) return
     frameRef.current = window.requestAnimationFrame(() => {
       frameRef.current = null
-      if (probeRef.current) setSnapshot(collectSnapshot(probeRef.current))
+      if (probeRef.current) setSnapshot(collectSnapshot(probeRef.current, surface))
     })
-  }, [])
+  }, [surface])
 
   useEffect(() => {
     if (!enabled) {
@@ -114,9 +116,9 @@ export function ViewportDiagnostics() {
 
     const visualViewport = window.visualViewport
     scheduleCollection()
+    const unsubscribe = surface.subscribe(scheduleCollection)
     window.addEventListener('resize', scheduleCollection)
     window.addEventListener('orientationchange', scheduleCollection)
-    window.addEventListener('scroll', scheduleCollection, { passive: true })
     window.addEventListener('pageshow', scheduleCollection)
     document.addEventListener('visibilitychange', scheduleCollection)
     visualViewport?.addEventListener('resize', scheduleCollection)
@@ -125,7 +127,7 @@ export function ViewportDiagnostics() {
     return () => {
       window.removeEventListener('resize', scheduleCollection)
       window.removeEventListener('orientationchange', scheduleCollection)
-      window.removeEventListener('scroll', scheduleCollection)
+      unsubscribe()
       window.removeEventListener('pageshow', scheduleCollection)
       document.removeEventListener('visibilitychange', scheduleCollection)
       visualViewport?.removeEventListener('resize', scheduleCollection)
@@ -133,7 +135,7 @@ export function ViewportDiagnostics() {
       if (frameRef.current !== null) window.cancelAnimationFrame(frameRef.current)
       frameRef.current = null
     }
-  }, [enabled, scheduleCollection])
+  }, [enabled, scheduleCollection, surface])
 
   if (!enabled) return null
 
