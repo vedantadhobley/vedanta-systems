@@ -311,6 +311,8 @@ causes scroll lag or keeps the mobile radio awake fails the gate.
   shared safe-area/occlusion tokens, and opt-in viewport diagnostics without a
   visual redesign. The contained scroll profile is now available in dev under
   the [shell preview contract](./frontend-shell.md#contained-application-profile).
+  An opt-in [document-scrollbar comparison](./frontend-shell.md#document-scrollbar-comparison)
+  evaluates OverlayScrollbars without changing document scroll ownership.
 - Add the remaining browser-mode acceptance harness and physical-device
   measurements from the [shell plan](./frontend-shell.md).
 - **Landed in source/dev:** replace Found Footy's route-local transient spacer

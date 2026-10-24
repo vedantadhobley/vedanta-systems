@@ -20,6 +20,7 @@ interface ViewportSnapshot {
   scrollOwner: string
   scrollTop: number
   shellProfile: string
+  documentScrollbar: string
   visualHeight: number | null
   visualOffsetTop: number | null
   visualScale: number | null
@@ -73,6 +74,7 @@ function collectSnapshot(probe: HTMLDivElement, surface: ScrollSurface): Viewpor
     scrollOwner: scrollOwnerName(owner),
     scrollTop: round(owner?.scrollTop ?? 0),
     shellProfile: shell?.dataset.shellScrollProfile ?? 'unknown',
+    documentScrollbar: document.querySelector<HTMLElement>('[data-document-scrollbar]')?.dataset.documentScrollbar ?? 'native',
     visualHeight: visualViewport ? round(visualViewport.height) : null,
     visualOffsetTop: visualViewport ? round(visualViewport.offsetTop) : null,
     visualScale: visualViewport ? round(visualViewport.scale) : null,
@@ -115,6 +117,9 @@ export function ViewportDiagnostics() {
     }
 
     const visualViewport = window.visualViewport
+    const scrollbar = document.querySelector('[data-document-scrollbar]')
+    const scrollbarObserver = new MutationObserver(scheduleCollection)
+    if (scrollbar) scrollbarObserver.observe(scrollbar, { attributes: true, attributeFilter: ['data-document-scrollbar'] })
     scheduleCollection()
     const unsubscribe = surface.subscribe(scheduleCollection)
     window.addEventListener('resize', scheduleCollection)
@@ -125,6 +130,7 @@ export function ViewportDiagnostics() {
     visualViewport?.addEventListener('scroll', scheduleCollection)
 
     return () => {
+      scrollbarObserver.disconnect()
       window.removeEventListener('resize', scheduleCollection)
       window.removeEventListener('orientationchange', scheduleCollection)
       unsubscribe()
@@ -162,6 +168,7 @@ export function ViewportDiagnostics() {
           <dl className="m-0 min-w-[250px] space-y-0">
             <Metric label="mode / profile" value={`${snapshot.displayMode} / ${snapshot.shellProfile}`} />
             <Metric label="scroll owner" value={snapshot.scrollOwner} />
+            {snapshot.shellProfile === 'overlay' && <Metric label="scrollbar preview" value={snapshot.documentScrollbar} />}
             <Metric label="inner / client" value={`${snapshot.innerHeight} / ${snapshot.clientHeight}`} />
             <Metric label="visual h / top / scale" value={`${snapshot.visualHeight ?? 'n/a'} / ${snapshot.visualOffsetTop ?? 'n/a'} / ${snapshot.visualScale ?? 'n/a'}`} />
             <Metric label="safe top / bottom" value={`${snapshot.safeTop} / ${snapshot.safeBottom}`} />

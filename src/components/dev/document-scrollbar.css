@@ -1,0 +1,39 @@
+/* OS hides overflow on short axes. Keep native vertical boundary gestures
+   eligible even on Home; the library still hides its unusable indicator. */
+html.shell-overlay[data-overlayscrollbars-viewport] {
+  --os-viewport-overflow-y: auto;
+}
+
+/* The rail is separate from the full-height native document scrollport. */
+.document-scrollbar-slot {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: var(--shell-bottom-occlusion);
+  width: 6px;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.document-scrollbar-slot > .os-scrollbar-vertical {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  height: auto;
+}
+
+.os-theme-portal {
+  --os-size: 6px;
+  --os-padding-axis: 0px;
+  --os-padding-perpendicular: 0px;
+  --os-handle-border-radius: 0;
+  --os-handle-bg: hsl(220, 4%, 28%);
+  --os-handle-bg-hover: hsl(220, 3%, 65%);
+  --os-handle-bg-active: hsl(260, 35%, 68%);
+}
+
+.os-theme-portal,
+.os-theme-portal .os-scrollbar-track,
+.os-theme-portal .os-scrollbar-handle {
+  transition: none;
+}

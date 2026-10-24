@@ -394,3 +394,35 @@ The root-ownership regression failed on mobile-sized WebKit before the change
 and passes afterward. The full shell smoke and contained layout matrices,
 type-check, scoped lint, asset build, and documentation link checks pass.
 Nothing was deployed to production.
+
+## 2026-10-23 — compare a document-native scrollbar library in dev
+
+The contained mobile preview removed duplicate overscroll indicators, but
+physical feedback then reported loss of browser-toolbar collapse and native
+pull-to-refresh. Do not assume those browser behaviors are proven by headless
+geometry tests or solve them by inventing touch gestures.
+
+Evaluate [OverlayScrollbars](https://kingsora.github.io/OverlayScrollbars/)
+in document/body mode under `?scrollProfile=overlay`. This intentionally tests
+a library-owned scrollbar UI while leaving document scrolling intact. It
+supersedes the earlier prohibition on any scrollbar replacement for this
+explicit experiment only. It does not adopt a custom scrolling engine or
+promote contained scrolling to phones. The library is a pinned dev dependency;
+both its JavaScript and CSS load behind a dev-only dynamic import.
+
+Keep the body-mode cancellation safeguard and verify the instance's actual
+scroll owner. Cancellation or import failure leaves native document scrolling.
+The [shell comparison contract](./plans/frontend-shell.md#document-scrollbar-comparison)
+owns the independent track placement, short-page overflow policy, passive rail
+wheel integration, cleanup, and physical-device acceptance requirements.
+
+The complete shell matrix and overlay layout matrix pass in Chromium and
+mobile-sized WebKit, including native desktop wheel/keyboard/thumb dragging,
+short-page indicator hiding, above-nav rail geometry, and retained-space
+transactions. Native iPhone toolbar, refresh, zoom, and keyboard acceptance
+remain open. Default profiles and production are unchanged.
+
+Local/shared video-URL regressions also pass in both engines. Type-check,
+scoped lint, and asset build pass; built JavaScript/CSS contains no
+OverlayScrollbars module or stylesheet. Existing runtime engine-version and
+build-data/chunk warnings remain outside this preview's scope.

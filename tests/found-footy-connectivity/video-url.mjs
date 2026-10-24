@@ -65,7 +65,9 @@ export async function testVideoUrl(engine, name, options, baseUrl) {
       })
       await page.route('**/api/found-footy/video/**', route => route.fulfill({ status: 410, body: '' }))
       const url = new URL(baseUrl)
+      const scrollProfile = url.searchParams.get('scrollProfile')
       url.search = ''
+      if (scrollProfile) url.searchParams.set('scrollProfile', scrollProfile)
       if (isShared) {
         url.searchParams.set('v', eventId)
         url.searchParams.set('s', 's_test')
@@ -83,6 +85,7 @@ export async function testVideoUrl(engine, name, options, baseUrl) {
       })
       try {
         await page.goto(url.href, { waitUntil: 'domcontentloaded' })
+        if (scrollProfile === 'overlay') await page.locator('[data-document-scrollbar="active"]').waitFor()
         await page.clock.runFor(1000)
         await selection().waitFor()
         if (isShared) {

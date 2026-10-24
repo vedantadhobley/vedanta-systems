@@ -147,6 +147,10 @@ acceptance and production promotion remain open. Next:
   standalone preview for keyboard, safe-area, rotation, and browser-chrome
   acceptance before promoting it. See the
   [profile contract](./plans/frontend-shell.md#contained-application-profile).
+- [ ] Compare the [document-scrollbar preview](./plans/frontend-shell.md#document-scrollbar-comparison)
+  on physical iPhone Safari/Chrome: native toolbar collapse, pull-to-refresh,
+  short-page/edge indicators, keyboard, zoom, rotation, and standalone behavior.
+  Do not promote the library or force initialization past its body-mode safeguard.
 - [ ] Review the source/dev layout transaction on a physical phone before
   production; the [shell contract](./plans/frontend-shell.md#current-layout-stability-transaction)
   owns the boundary guarantee and browser acceptance.

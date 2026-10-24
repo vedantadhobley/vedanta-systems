@@ -7,6 +7,8 @@ The contained profile is now a dev preview: fine-pointer/hover sessions use it
 by default, and touch sessions can opt in explicitly. Production builds and
 ordinary touch sessions still use document scrolling. Physical-phone acceptance
 and production promotion remain separate gates.
+An explicit `scrollProfile=overlay` dev comparison keeps document scrolling
+and uses OverlayScrollbars only for the visible scrollbar.
 
 This plan defines the behavior beneath the current visual language. It does
 not select a new navigation hierarchy, font, icon set, color system, or
@@ -41,9 +43,10 @@ handoffs.
    shell tokens and does not repeat `env(safe-area-inset-*)` calculations.
 4. Bottom navigation occupies known layout space. Content is never hidden
    beneath it accidentally.
-5. Mouse wheel, trackpad, touch, scrollbar drag, keyboard scrolling, browser
-   zoom, text selection, browser history restoration, and native media
-   gestures remain browser-owned.
+5. Page scrolling, wheel, trackpad, touch, keyboard scrolling, browser zoom,
+   text selection, and native media gestures remain browser-owned. An explicit
+   scrollbar-UI experiment may drive native scroll APIs; it must not replace
+   the scrolling engine or intercept page gestures.
 6. A structural transition preserves one declared viewport anchor. It does
    not attempt to preserve every element when the underlying content changes.
 7. Temporary retained height belongs to the dynamic region that lost it. It
@@ -67,7 +70,8 @@ reserves its complete occlusion in document content.
 
 The root scrollbar is browser-owned in this profile. An overlay scrollbar can
 pass behind fixed application chrome because it belongs to the viewport. Do
-not replace it with a simulated scrollbar.
+not hide it without a working replacement. The explicit overlay comparison
+below evaluates a library-owned indicator without changing the scroll owner.
 
 ### Contained application profile
 
@@ -121,6 +125,43 @@ the currently rendered extent; it does not replay old disclosure or wait for
 asynchronous data to recreate a former page. Same-path date and video URL
 changes do not trigger shell scrolling. Document-profile restoration remains
 browser-owned.
+
+### Document-scrollbar comparison
+
+Load `?scrollProfile=overlay` on the existing dev frontend. This is opt-in on
+both desktop and mobile; default profiles and production are unchanged.
+The shell still provides `documentScrollSurface`. There is no contained root
+lock, vertical overscroll suppression, touch handler, or custom refresh gesture.
+
+[OverlayScrollbars](https://kingsora.github.io/OverlayScrollbars/) is pinned as
+a dev dependency and dynamically loaded only for this profile. Its body mode
+retains native document scrolling. Its scrollbar slot sits above navigation,
+using the existing bottom-occlusion token. The track uses the current gray and
+lavender styling without transitions. It is hidden when there is no overflow.
+The universal header still scrolls with content; Found Footy's retained-space
+transaction stays on its existing document adapter.
+
+Two narrow integration rules accompany the pinned version: keep the root's
+documented `--os-viewport-overflow-y` at `auto` even when no content overflows,
+so short pages are not scroll-locked; and bypass the library's canceling wheel
+listener on the external rail with passive capture/`stopPropagation`. The
+browser still performs the default wheel/zoom action. No wheel deltas are
+translated or replayed. Keep short-page ownership and wheel-over-thumb tests
+when upgrading the library.
+
+Keep the library's `cancel.body: null` safeguard. Never force body mode when
+the library cannot preserve native behavior. Verify that the instance uses
+`document.scrollingElement`; otherwise destroy it and retain the native bar.
+`&layoutDebug=1` exposes the preview state (`loading`, `active`, `fallback`, or
+`error`). Imports and instances are cleaned up across shell unmount; no preview
+library JavaScript or CSS should enter production assets. Like other overrides,
+the profile is selected at mount and survives queryless SPA navigation, but a
+fresh load needs the query again.
+
+This is a deliberate exception to the previous native-scrollbar-only direction,
+not an adopted final design. Physical Safari/Chrome must verify browser-bar
+collapse, native pull-to-refresh, no duplicate indicators, keyboard, zoom, and
+installed-app behavior. Automated scroll geometry cannot prove those behaviors.
 
 ## Safe-area and bottom-navigation ownership
 
@@ -389,7 +430,8 @@ types, fixture status logic, or a specific icon library.
 
 - A visual shell or navigation redesign.
 - A device-model or user-agent table.
-- A custom simulated scrollbar.
+- A custom scrolling engine or hand-written scrollbar; the explicit library
+  comparison above changes only scrollbar presentation.
 - A body-level height maximum retained across route states.
 - Keeping date-scoped disclosure state across a canonical date change.
 - Combining this work with a React, Vite, router, Tailwind, or shadcn migration.

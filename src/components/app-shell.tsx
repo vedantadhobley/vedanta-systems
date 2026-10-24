@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import type { PathSegment } from './filesystem-nav'
 import { BottomNav, Header } from './header'
@@ -11,12 +11,12 @@ interface AppShellProps {
   onNavigate: (path: string) => void
 }
 
-function initialProfile(): 'document' | 'contained' {
+function initialProfile(): 'document' | 'contained' | 'overlay' {
   // Keep production and ordinary touch tabs on the accepted document profile.
   // The override allows physical-phone/standalone testing on the real dev app.
   if (!import.meta.env.DEV) return 'document'
   const override = new URLSearchParams(window.location.search).get('scrollProfile')
-  if (override === 'contained' || override === 'document') return override
+  if (override === 'contained' || override === 'document' || override === 'overlay') return override
   return window.matchMedia('(hover: hover) and (pointer: fine)').matches
     ? 'contained' : 'document'
 }
@@ -27,12 +27,30 @@ export function AppShell({ children, currentPath, onNavigate }: AppShellProps) {
   const navigationType = useNavigationType()
   const [profile] = useState(initialProfile)
   const contentRef = useRef<HTMLDivElement>(null)
+  const scrollbarRef = useRef<HTMLDivElement>(null)
   const surface = useMemo(() => profile === 'contained'
     ? containedScrollSurface(() => contentRef.current)
     : documentScrollSurface, [profile])
   const previousPath = useRef(location.pathname)
   const activeEntry = useRef(location.key)
   const positions = useRef(new Map<string, number>())
+
+  useEffect(() => {
+    const slot = scrollbarRef.current
+    if (!import.meta.env.DEV || profile !== 'overlay' || !slot) return
+    let disposed = false
+    let release: (() => void) | undefined
+    // Keep the experimental library and its CSS out of production builds.
+    void import('./dev/document-scrollbar').then(({ mountDocumentScrollbar }) => {
+      if (!disposed) release = mountDocumentScrollbar(slot)
+    }).catch(error => {
+      if (!disposed) {
+        slot.dataset.documentScrollbar = 'error'
+        console.warn('Document scrollbar preview unavailable; keeping native scrolling.', error)
+      }
+    })
+    return () => { disposed = true; release?.() }
+  }, [profile])
 
   useLayoutEffect(() => {
     if (profile !== 'contained') return
@@ -83,6 +101,9 @@ export function AppShell({ children, currentPath, onNavigate }: AppShellProps) {
         </div>
 
         <BottomNav currentPath={currentPath} onNavigate={onNavigate} />
+        {import.meta.env.DEV && profile === 'overlay' && (
+          <div ref={scrollbarRef} className="document-scrollbar-slot" data-document-scrollbar="loading" />
+        )}
         <ViewportDiagnostics />
       </div>
     </ScrollSurfaceContext.Provider>

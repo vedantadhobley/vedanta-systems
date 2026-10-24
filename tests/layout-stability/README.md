@@ -16,7 +16,8 @@ The source checkout is mounted read-only by the existing browser declaration.
 The runner uses the actual Found Footy component. It adds no styling or
 test-only application mount. `LAYOUT_PROFILE=document` is the default and sets
 the explicit `scrollProfile` query override. Repeat with
-`-e LAYOUT_PROFILE=contained` to run the same matrix on the contained owner.
+`-e LAYOUT_PROFILE=contained` for the contained owner or
+`-e LAYOUT_PROFILE=overlay` for the document-owned overlay preview.
 
 Desktop Chromium and mobile-sized WebKit cover:
 
@@ -37,9 +38,11 @@ Desktop Chromium and mobile-sized WebKit cover:
 - search results changing immediately to loading, then to a held short result;
 - route exit removing all retained extent and leaving Home without false
   vertical overflow, while retaining the shell profile after the override query
-  disappears; and
+  disappears;
 - in contained mode, a viewport starting at the screen top and ending exactly
-  at navigation, with no outer document overflow.
+  at navigation, with no outer document overflow; and
+- in overlay mode, active initialization without fallback, an unlocked native
+  document owner, and a scrollbar rail ending exactly above navigation.
 
 The geometry probe measures `data-dynamic-region`, `data-dynamic-content`, and
 `data-layout-spacer`. It compares actual DOM rectangles, the active owner's
@@ -71,11 +74,15 @@ docker compose -f docker-compose.found-footy-browser-test.yml run --rm -T --no-d
 
 `SHELL_BROWSER_URL` optionally replaces the origin from `FOOTY_BROWSER_URL`.
 The matrix covers dev defaults at narrow and wide mouse/touch viewports, a
-desktop document override, and an explicit mobile contained preview. Narrow
-mouse and wide touch cold entries check capability-based selection, not a
+desktop document override, explicit desktop/mobile overlay previews, and an
+explicit mobile contained preview. Narrow mouse and wide touch cold entries
+check capability-based selection, not a
 width heuristic. `SHELL_CASE` selects one or several comma-separated case names
 from the runner. Chromium's hidden-scrollbar headless flag is removed so a
-gutter-backed scrollbar can receive a real mouse drag.
+gutter-backed scrollbar can receive a real mouse drag. The desktop overlay case
+drags its actual OverlayScrollbars thumb and requires the document offset to
+change; it cannot pass by skipping a missing native gutter. A native wheel
+event over the visible thumb must also scroll the document.
 
 Checks cover cold Home and Workspace without false overflow, profile retention
 through queryless SPA navigation, real long Found Footy content, Chromium small
@@ -86,8 +93,13 @@ width breakpoint, and long-to-short route reset. The desktop default also
 checks cross-path Back/Forward offset restoration using controlled btop frames.
 Computed-style checks require contained root/body overflow isolation and
 vertical overscroll suppression on the root and content owner; document mode
-must retain its root scrolling. These assertions catch a missing ownership
-boundary even when a short document has no positive scroll range. They do not
+must retain its root scrolling. Overlay cases require active initialization,
+unlocked root/body scrolling, one vertical rail in the fixed shell slot, no
+false short-route overflow, and a hidden rail on short routes. Long content,
+resize, and queryless SPA navigation must keep the rail above navigation and
+retain the native document owner. They do not force or validate fallback paths.
+These assertions catch a missing ownership boundary even when a short document
+has no positive scroll range. They do not
 simulate iOS rubber-banding or prove that its overlay indicator never flashes.
 Mobile WebKit uses owner scrolling to check geometry; it does not claim native
 wheel/touch delivery.
@@ -109,3 +121,11 @@ controlled btop offset (200 → 0 → 200 → 0 → 200). Contained viewport bot
 matched navigation tops at each tested size; the outer document stayed at zero
 without overflow. The document fallback and physical-device limits above remain
 unchanged.
+
+The overlay preview also passed the complete layout matrix and shell smoke in
+Chromium and mobile-sized WebKit on 2026-10-23. Root/body scrolling stayed
+unlocked on short and long routes. The desktop thumb drag moved the document
+from 0 to 1461; a native wheel event over that thumb moved it to 1509. Overlay
+rail bottoms matched navigation tops before and after resize, and short-route
+rails stayed hidden without false overflow. This does not verify fallback
+paths or physical-phone browser behavior.

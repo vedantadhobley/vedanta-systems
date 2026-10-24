@@ -6,7 +6,7 @@ const { chromium, webkit } = createRequire('/opt/browser/package.json')('playwri
 const baseUrl = process.env.FOOTY_BROWSER_URL
 if (!baseUrl) throw new Error('FOOTY_BROWSER_URL is required')
 const profile = process.env.LAYOUT_PROFILE ?? 'document'
-assert.ok(['document', 'contained'].includes(profile), `Unknown LAYOUT_PROFILE: ${profile}`)
+assert.ok(['document', 'contained', 'overlay'].includes(profile), `Unknown LAYOUT_PROFILE: ${profile}`)
 
 const selectedDate = '2026-10-05'
 const sameLeagueDate = '2026-10-06'
@@ -90,8 +90,18 @@ function expectStable(before, samples, label) {
       near(sample.documentScrollTop, 0, `${label}: outer document position (frame ${index})`)
       assert.ok(sample.documentScrollHeight <= sample.documentViewportHeight + tolerance,
         `${label}: no outer document overflow (frame ${index})`)
+    } else if (profile === 'overlay') {
+      expectOverlay(sample, `${label} (frame ${index})`)
     }
   }
+}
+function expectOverlay(geometry, label) {
+  assert.equal(geometry.scrollbarState, 'active', `${label}: overlay initializes without fallback`)
+  assert.ok(geometry.ownerIsDocument, `${label}: document remains the scroll owner`)
+  near(geometry.scrollTop, geometry.documentScrollTop, `${label}: active offset is the document offset`)
+  assert.ok(!['hidden', 'clip'].includes(geometry.rootOverflowY), `${label}: root scrolling stays unlocked`)
+  assert.ok(!['hidden', 'clip'].includes(geometry.bodyOverflowY), `${label}: body scrolling stays unlocked`)
+  near(geometry.railBottom, geometry.navTop, `${label}: overlay rail ends above navigation`)
 }
 // DOM activation deliberately avoids Playwright's scroll-into-view. The
 // controls can be above the viewport while the bottom of their results is in
@@ -174,11 +184,17 @@ async function run(engine, name, options, scenario) {
       const rect = element => element.getBoundingClientRect()
       const viewportTop = owner === root ? 0 : rect(owner).top
       const nav = document.querySelector('.site-bottom-nav')
+      const slot = document.querySelector('[data-document-scrollbar]')
+      const rail = slot?.querySelector('.os-scrollbar-vertical')
       return {
+        ownerIsDocument: owner === document.documentElement,
         scrollTop: owner.scrollTop, scrollHeight: owner.scrollHeight, viewportHeight: owner.clientHeight,
         viewportTop, viewportBottom: viewportTop + owner.clientHeight,
         documentScrollTop: root.scrollTop, documentScrollHeight: root.scrollHeight,
         documentViewportHeight: root.clientHeight, navTop: rect(nav).top,
+        rootOverflowY: getComputedStyle(document.documentElement).overflowY,
+        bodyOverflowY: getComputedStyle(document.body).overflowY,
+        scrollbarState: slot?.dataset.documentScrollbar, railBottom: rail ? rect(rail).bottom : null,
         boundaryTop: rect(region).top, regionHeight: rect(region).height,
         contentHeight: rect(content).height,
         controlsTop: controls ? rect(controls).top : null,
@@ -211,6 +227,13 @@ async function run(engine, name, options, scenario) {
     assert.equal(await page.locator('[data-dynamic-region]').count(), 1)
     assert.equal(await page.locator('[data-shell-scroll-profile]').getAttribute('data-shell-scroll-profile'), profile)
     assert.equal(await page.evaluate(() => document.scrollingElement === document.documentElement), true)
+    if (profile === 'overlay') {
+      await page.waitForFunction(() => {
+        const state = document.querySelector('[data-document-scrollbar]')?.dataset.documentScrollbar
+        return state && state !== 'loading'
+      })
+      expectOverlay(await measure(page), 'initial overlay geometry')
+    }
     if (profile === 'contained') {
       const geometry = await measure(page)
       near(geometry.viewportTop, 0, 'contained viewport starts at the top')
