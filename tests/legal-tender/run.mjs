@@ -27,8 +27,8 @@ const expectedViews = {
 const report = {
   schema_version: 'vedanta-systems.legal-tender-browser-acceptance.v1',
   state: 'started', started_at: new Date().toISOString(),
-  target_path: target.pathname, pins, action_limit: 60, actions: 0,
-  scenarios: [], limits: ['fixed eight-candidate 2024 catalog', 'no physical-device acceptance', 'backend source-oracle gates are separate'],
+  target_path: target.pathname, pins, action_limit: 72, actions: 0,
+  scenarios: [], limits: ['fixed eight-candidate 2024 catalog', 'no physical-device acceptance', 'backend source-oracle gates are separate', 'incomplete-empty continuation uses a browser-local fixture', 'screenshots show the current viewport'],
 }
 await mkdir(artifactRoot, { recursive: true })
 const save = () => writeFile(`${artifactRoot}/acceptance.json`, `${JSON.stringify(report, null, 2)}\n`)
@@ -60,7 +60,8 @@ if (process.env.LEGAL_TENDER_BROWSER_ENGINE) {
   scenarios = scenarios.filter(([name]) => name.startsWith(process.env.LEGAL_TENDER_BROWSER_ENGINE))
 }
 for (const [name, engine, options] of scenarios) {
-  const result = { name, viewport: options.viewport, state: 'started', checks: [], screenshots: [] }
+  const scenarioStarted = Date.now()
+  const result = { name, viewport: options.viewport, state: 'started', checks: [], screenshots: [], screenshot_scope: 'viewport', response_header_times_ms: [] }
   report.scenarios.push(result)
   await save()
   let browser
@@ -78,6 +79,7 @@ for (const [name, engine, options] of scenarios) {
     page = await context.newPage()
     page.setDefaultTimeout(20_000)
     const losslessBodies = new WeakMap()
+    const rawBodies = new WeakMap()
     page.on('pageerror', error => pageErrors.push(digest(error.message)))
     page.on('console', message => {
       if (message.type() !== 'error') return
@@ -90,7 +92,11 @@ for (const [name, engine, options] of scenarios) {
     })
     page.on('response', response => {
       const path = new URL(response.url()).pathname
-      if (path.startsWith(`${api}/`) && response.status() >= 400 && !injected) legalFailures.push({ path, status: response.status() })
+      if (path.startsWith(`${api}/`)) {
+        const elapsed = response.request().timing().responseStart
+        if (elapsed >= 0 && !injected && stage !== 'catalog_loading' && stage !== 'fixture_incomplete_empty_continuation') result.response_header_times_ms.push(Math.round(elapsed))
+        if (response.status() >= 400 && !injected) legalFailures.push({ path, status: response.status() })
+      }
     })
     const responseFor = predicate => {
       const pending = page.waitForResponse(response => {
@@ -111,6 +117,7 @@ for (const [name, engine, options] of scenarios) {
       // Ordinary parse remains useful for response control counts and flags.
       const quotedNumbers = raw.replace(/"(?:[^"\\]|\\.)*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/g,
         token => token.startsWith('"') ? token : JSON.stringify(token))
+      rawBodies.set(parsed, raw)
       losslessBodies.set(parsed, JSON.parse(quotedNumbers))
       return parsed
     }
@@ -162,30 +169,45 @@ for (const [name, engine, options] of scenarios) {
       if (dimensions.route_width) check(dimensions.route_scroll <= dimensions.route_width + 1, `${label}_route_overflow`)
       result.checks.push({ check: `${label}_viewport_fit`, ...dimensions })
     }
-    const screenshot = async label => {
+    const screenshot = async (label, anchor) => {
+      if (anchor) await anchor.evaluate(element => element.scrollIntoView({ block: 'start' }))
       const file = `${name}-${label}.png`
-      await page.screenshot({ path: `${artifactRoot}/${file}`, fullPage: true })
+      await page.screenshot({ path: `${artifactRoot}/${file}` })
       result.screenshots.push(file)
     }
 
     stage = 'existing_route_smoke'
-    await act(() => page.goto(new URL('/', target).href, { waitUntil: 'domcontentloaded' }))
-    await page.locator('.site-header').waitFor()
-    await act(() => page.getByRole('button', { name: /^workspace\// }).click())
-    await page.waitForURL('**/workspace')
-    const footyRequest = page.waitForRequest(request => new URL(request.url()).pathname.startsWith('/api/found-footy/'))
-    footyRequest.catch(() => {})
-    await act(() => page.getByRole('button', { name: /^found-footy\// }).click())
-    await page.getByRole('button', { name: 'Search', exact: true }).waitFor()
-    await footyRequest
-    await act(() => page.goBack())
-    await page.waitForURL('**/workspace')
-    await act(() => page.getByRole('button', { name: /^vedanta-systems\// }).click())
-    await page.waitForFunction(() => ['luv', 'joi'].every(node => document.querySelectorAll(`[data-btop-node="${node}"] .btop-cell`).length === 132 * 43), null, { timeout: 45_000 })
-    await act(() => page.goBack())
-    await page.waitForURL('**/workspace')
+    const smoke = { state: 'started' }
+    try {
+      await act(() => page.goto(new URL('/', target).href, { waitUntil: 'domcontentloaded' }))
+      await page.locator('.site-header').waitFor()
+      await act(() => page.getByRole('button', { name: /^workspace\// }).click())
+      await page.waitForURL('**/workspace')
+      const footyRequest = page.waitForRequest(request => new URL(request.url()).pathname.startsWith('/api/found-footy/'), { timeout: 5_000 })
+      footyRequest.catch(() => {})
+      await act(() => page.getByRole('button', { name: /^found-footy\// }).click())
+      await page.getByRole('button', { name: 'Search', exact: true }).waitFor({ timeout: 5_000 })
+      await footyRequest
+      await act(() => page.goBack())
+      await page.waitForURL('**/workspace')
+      await act(() => page.getByRole('button', { name: /^vedanta-systems\// }).click())
+      await page.locator('[data-btop-node="luv"]').waitFor({ timeout: 5_000 })
+      await page.locator('[data-btop-node="joi"]').waitFor({ timeout: 5_000 })
+      // Node availability is an independent diagnostic, not a Legal Tender gate.
+      smoke.btop_cells = await page.evaluate(() => Object.fromEntries(['luv', 'joi'].map(node => [node, document.querySelectorAll(`[data-btop-node="${node}"] .btop-cell`).length])))
+      await act(() => page.goBack())
+      await page.waitForURL('**/workspace')
+      smoke.state = 'passed'
+    } catch (error) {
+      smoke.state = 'failed'
+      smoke.error_digest = digest(error.message || String(error))
+      await act(() => page.goto(new URL('/workspace', target).href, { waitUntil: 'domcontentloaded' }))
+    }
+    smoke.console_error_digests = consoleErrors.splice(0)
+    smoke.page_error_digests = pageErrors.splice(0)
+    result.unrelated_route_smoke = smoke
     check(legalRequests.length === 0, 'legal_tender_requested_before_route_selection')
-    result.checks.push({ check: 'home_found_footy_btop_smoke_and_lazy_legal_tender', passed: true })
+    result.checks.push({ check: 'lazy_legal_tender_route', passed: true })
 
     stage = 'catalog_loading'
     let releaseCatalog
@@ -208,16 +230,18 @@ for (const [name, engine, options] of scenarios) {
       const entry = entries.get(candidate)
       check(entry && typeof entry.funding_path === 'string', 'candidate_funding_path_missing')
       const pending = responseFor(path => path === `${api}${entry.funding_path}`)
-      await act(() => page.getByLabel('Candidate', { exact: true }).selectOption(candidate))
+      await act(() => page.getByRole('combobox', { name: 'Candidate', exact: true }).selectOption(candidate))
       const orientation = await body(await pending)
       check(orientation.candidate_id === candidate && orientation.cycle === '2024' && orientation.view_id === expectedViews[candidate], 'orientation_identity_mismatch')
       return orientation
     }
+    await page.getByRole('combobox', { name: 'Candidate', exact: true }).waitFor()
+    await screenshot('catalog-controls', page.getByRole('heading', { name: 'Legal Tender', exact: true }))
     result.checks.push({ check: 'catalog_loading_and_exact_input_pins', passed: true })
 
     stage = 'citibank_complete_search'
     const brown = await selectCandidate('S6OH00163')
-    await act(() => page.getByLabel('Cycle', { exact: true }).selectOption('2024'))
+    await act(() => page.getByRole('combobox', { name: 'Cycle', exact: true }).selectOption('2024'))
     check(brown.receipt_record_access?.search_snapshot_sha256 === pins.search, 'orientation_search_pin_mismatch')
     check(brown.receipt_record_access?.navigation_sha256 === pins.navigation, 'orientation_navigation_pin_mismatch')
     await page.getByRole('button', { name: 'Search receipts', exact: true }).waitFor()
@@ -249,7 +273,7 @@ for (const [name, engine, options] of scenarios) {
     check(legalRequests.length === beforeIdle, 'legal_tender_automatic_request_observed')
     result.checks.push({ check: 'citibank_complete_search', occurrences: 8, known_ordinals_present: true, search_complete: true, automatic_requests_during_1100ms: 0 })
     await fit('search')
-    await screenshot('citibank-complete')
+    await screenshot('citibank-complete', page.getByRole('status').filter({ hasText: /^Search complete for/ }))
 
     stage = 'schedule_a_original'
     const receipt = search.items.find(item => item.source_row_ordinal === 19089147)
@@ -261,7 +285,8 @@ for (const [name, engine, options] of scenarios) {
     check(/^[0-9a-f]{64}$/.test(original.source_shard_sha256), 'schedule_a_source_shard_pin_missing')
     await recordFields(original, 'A')
     await fit('schedule_a_original')
-    await screenshot('schedule-a-original')
+    await screenshot('schedule-a-original', page.getByTestId('source-record'))
+    await screenshot('schedule-a-original-fields', page.getByTestId('source-fields'))
     check(typeof original.references_path === 'string', 'receipt_reference_path_missing')
     const referenceResponse = responseFor(path => path === `${api}${original.references_path}`)
     await act(() => page.getByRole('button', { name: 'Inspect references', exact: true }).click())
@@ -270,7 +295,41 @@ for (const [name, engine, options] of scenarios) {
     check(references.additional_amount_minor_units === '0' && references.identity_resolved === false && references.terminal_attribution_eligible === false, 'receipt_reference_semantics_mismatch')
     await page.getByRole('region', { name: 'Receipt reference context', exact: true }).getByText(/Associations add \$0\.00\. Identity resolved: No\. Terminal attribution eligible: No\./).waitFor()
     result.checks.push({ check: 'reported_reference_boundaries', additional_minor_units: '0', identity_resolved: false, terminal_attribution_eligible: false })
+    await act(() => page.getByRole('button', { name: 'Hide references', exact: true }).click())
+    check(await page.getByRole('region', { name: 'Receipt reference context', exact: true }).count() === 0, 'reference_hide_did_not_close_context')
     await act(() => page.getByRole('button', { name: 'Close source record', exact: true }).click())
+    check(await page.getByRole('button', { name: `Open receipt ${receipt.source_row_ordinal}`, exact: true }).evaluate(element => element === document.activeElement), 'source_record_close_did_not_restore_focus')
+    result.checks.push({ check: 'reference_hide_and_source_record_focus_restore', passed: true })
+
+    stage = 'fixture_incomplete_empty_continuation'
+    const searchPath = brown.receipt_paths.find(entry => entry.committee_id === search.committee_id)?.search_path
+      ?? brown.receipt_paths.find(entry => typeof entry.search_path === 'string')?.search_path
+    check(typeof searchPath === 'string', 'fixture_search_path_missing')
+    const continuationPath = `${searchPath}?name=CITIBANK&cursor=browser_acceptance_empty_continuation`
+    const emptyFixture = { ...search, items: [], scanned_rows: 0, has_more: true, search_complete: false, next_path: continuationPath }
+    const fixtureRoute = async route => {
+      const url = new URL(route.request().url())
+      if (url.pathname !== `${api}${searchPath}` || url.searchParams.get('name') !== 'CITIBANK') return route.continue()
+      await route.fulfill({ status: 200, contentType: 'application/json', body: url.searchParams.get('cursor') === 'browser_acceptance_empty_continuation' ? rawBodies.get(search) : JSON.stringify(emptyFixture) })
+    }
+    await act(() => page.getByRole('button', { name: 'Browse receipts', exact: true }).click())
+    await page.getByRole('status').filter({ hasText: 'Loading receipt records' }).waitFor({ state: 'hidden' })
+    await page.route(`**${api}${searchPath}?*`, fixtureRoute)
+    await act(() => page.getByRole('button', { name: 'Search receipts', exact: true }).click())
+    await page.getByRole('status').filter({ hasText: /^Search incomplete for/ }).waitFor()
+    check(await page.getByTestId('receipt-record').count() === 0, 'fixture_incomplete_empty_page_contains_receipts')
+    await page.getByText('No matching occurrences on this page. Search is still incomplete.', { exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Continue search', exact: true }).waitFor()
+    await fit('fixture_incomplete_empty')
+    await screenshot('fixture-incomplete-empty', page.getByRole('status').filter({ hasText: /^Search incomplete for/ }))
+    const continuationResponse = responseFor((path, params) => path === `${api}${searchPath}` && params.get('cursor') === 'browser_acceptance_empty_continuation')
+    await act(() => page.getByRole('button', { name: 'Continue search', exact: true }).click())
+    const continued = await body(await continuationResponse)
+    check(continued.search_snapshot_sha256 === pins.search && continued.search_complete === true && continued.items?.length === 8, 'fixture_continuation_replay_mismatch')
+    await page.getByRole('status').filter({ hasText: /^Search complete for/ }).waitFor()
+    check(await page.getByTestId('receipt-record').count() === 8, 'fixture_continuation_visible_occurrence_count_mismatch')
+    await page.unroute(`**${api}${searchPath}?*`, fixtureRoute)
+    result.checks.push({ check: 'fixture_incomplete_empty_continuation', evidence_kind: 'browser_local_fixture_with_real_complete_response_replay', empty_is_incomplete: true, explicit_continuation: true, replayed_occurrences: 8 })
 
     stage = 'outside_only_candidate'
     const outside = await selectCandidate('H0CA07095')
@@ -296,7 +355,8 @@ for (const [name, engine, options] of scenarios) {
       check(source.evidence?.interpretation?.interpretation_id === item.interpretation.interpretation_id, 'schedule_e_original_membership_mismatch')
       await recordFields(source, 'E')
       await fit('schedule_e_original')
-      await screenshot(`schedule-e-original-${index + 1}`)
+      await screenshot(`schedule-e-original-${index + 1}`, page.getByTestId('source-record'))
+      await screenshot(`schedule-e-original-fields-${index + 1}`, page.getByTestId('source-fields'))
       await act(() => page.getByRole('button', { name: 'Close source record', exact: true }).click())
     }
     result.checks.push({ check: 'outside_only_candidate', originals_opened: 2, receipts_unavailable: true })
@@ -310,7 +370,7 @@ for (const [name, engine, options] of scenarios) {
     await page.getByText(/No receipt (records|occurrences)/i).waitFor()
     check(await page.getByTestId('receipt-record').count() === 0, 'empty_scope_contains_visible_receipts')
     await fit('empty_scope')
-    await screenshot('available-empty-receipts')
+    await screenshot('available-empty-receipts', page.getByRole('heading', { name: 'Reported receipt occurrences', exact: true }))
     result.checks.push({ check: 'available_empty_receipts', available: true, occurrences: 0 })
 
     stage = 'explicit_failure_and_retry'
@@ -326,7 +386,7 @@ for (const [name, engine, options] of scenarios) {
     const retryResponse = responseFor(path => path === `${api}/v1/candidates`)
     await act(() => page.getByRole('button', { name: 'Retry', exact: true }).click())
     check((await body(await retryResponse)).catalog_id === pins.catalog, 'catalog_retry_pin_mismatch')
-    await page.getByLabel('Candidate', { exact: true }).waitFor()
+    await page.getByRole('combobox', { name: 'Candidate', exact: true }).waitFor()
     check(await page.getByRole('alert').count() === 0, 'retry_did_not_clear_failure')
     result.checks.push({ check: 'explicit_load_error_and_manual_retry', passed: true })
 
@@ -348,13 +408,14 @@ for (const [name, engine, options] of scenarios) {
     result.console_error_digests = consoleErrors
     result.page_error_digests = pageErrors
     result.unexpected_legal_tender_response_errors = legalFailures
-    if (page) await page.screenshot({ path: `${artifactRoot}/${name}-failure.png`, fullPage: true }).catch(() => {})
+    if (page) await page.screenshot({ path: `${artifactRoot}/${name}-failure.png` }).catch(() => {})
     // Browser errors and rendered source text can contain personal data. Keep
     // diagnostics to stage/codes and private screenshots; do not dump bodies.
     console.error(`FAIL ${name}: ${result.failure_stage}: ${result.failure_code}`)
     process.exitCode = 1
   } finally {
     await browser?.close()
+    result.elapsed_ms = Date.now() - scenarioStarted
     await save()
   }
   if (process.exitCode) break

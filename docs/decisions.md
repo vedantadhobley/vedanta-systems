@@ -442,3 +442,14 @@ activation blocker. This implements a neutral investigator within the current
 shell; it does not resume the paused visual redesign. Production disables both
 the route and adapter. Source checks pass; retained-data browser acceptance and
 private release remain separate work.
+
+
+## 2026-10-24: use the existing development route as Legal Tender's debug preview
+
+The user wants to inspect the working investigator before public-product
+acceptance. Reuse `/workspace/legal-tender` in the existing dev portal, labelled
+private debug preview. Its private reader serves selected immutable copies;
+no second UI container, hostname or public deployment is needed. Native selects
+keep browser interaction and use a dark color scheme. The
+[integration checkpoint](./legal-tender.md#private-preview-checkpoint--2026-10-24)
+records browser acceptance and remaining release limits.

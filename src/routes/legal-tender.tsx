@@ -37,15 +37,15 @@ export default function LegalTenderRoute() {
   const candidateEntries = entries.filter(entry => entry.candidate_id === candidateID)
   const selected = candidateEntries.find(entry => entry.cycle === cycle) ?? candidateEntries[0]
   return <main className="min-w-0 font-mono text-corpo-text space-y-5" aria-label="Legal Tender investigator">
-    <div className="space-y-2"><h1 className="text-xl">Legal Tender</h1><p className="text-sm text-corpo-text/70">Candidate funding investigator · development preview</p><p className="text-sm leading-relaxed">Browse the published candidate and cycle catalog. Coverage is bounded to these views; an unavailable domain is not a zero-dollar result.</p></div>
+    <div className="space-y-2"><h1 className="text-xl">Legal Tender</h1><p className="text-sm text-corpo-text/70">Candidate funding investigator · private debug preview</p><p className="text-sm leading-relaxed">Browse the published candidate and cycle catalog. Coverage is bounded to these views; an unavailable domain is not a zero-dollar result.</p></div>
     <RequestState {...catalog} label="Loading candidate catalog…" />
     {catalog.data && !entries.length && <p>No published candidate views are available.</p>}
     {selected && <><div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
-      <label className="block min-w-0 space-y-1"><span>Candidate</span><select className={`${controlClass} w-full min-w-0`} value={candidateID} onChange={event => { setCandidate(event.target.value); setCycle('') }}>{candidateIDs.map(id => {
+      <label className="block min-w-0 space-y-1"><span>Candidate</span><select style={{ colorScheme: 'dark' }} className={`${controlClass} w-full min-w-0`} value={candidateID} onChange={event => { setCandidate(event.target.value); setCycle('') }}>{candidateIDs.map(id => {
         const entry = entries.find(value => value.candidate_id === id)!
         return <option key={id} value={id}>{id} · {candidateName(entry.candidate_name)}</option>
       })}</select></label>
-      <label className="block min-w-0 space-y-1"><span>Cycle</span><select className={`${controlClass} w-full`} value={selected.cycle} onChange={event => setCycle(event.target.value)}>{candidateEntries.map(entry => <option key={entry.cycle} value={entry.cycle}>{entry.cycle}</option>)}</select></label>
+      <label className="block min-w-0 space-y-1"><span>Cycle</span><select style={{ colorScheme: 'dark' }} className={`${controlClass} w-full`} value={selected.cycle} onChange={event => setCycle(event.target.value)}>{candidateEntries.map(entry => <option key={entry.cycle} value={entry.cycle}>{entry.cycle}</option>)}</select></label>
     </div><FundingView key={selected.funding_path} entry={selected} /></>}
   </main>
 }

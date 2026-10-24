@@ -6,12 +6,13 @@ only. This is a bounded candidate-record explorer; it does not establish R1
 release acceptance, general candidate coverage, terminal-person identity,
 pooled-dollar attribution or production availability.
 
-Browser acceptance on the existing development frontend is pending. The Go
-reader startup found root-group-readable retained source files; the new reader
-is stopped while its owner resolves staging versus explicit read-only group
-access. The portal API has not been recreated with its new environment setting.
-Source, full TypeScript/build and focused UI/adapter checks pass; those checks
-are separate from private-service and browser acceptance. [TODO](./todo.md#now--legal-tender-internal-alpha) owns that work.
+The private debug preview is running at
+`http://vedanta-systems-dev.luv/workspace/legal-tender`. The Go reader mounts
+selected exact-byte staging copies as UID/GID 1000; original permissions are
+unchanged. The development BFF now has its configured backend URL. Desktop
+Chromium and phone-sized WebKit pass retained-data browser checks, including
+complete CITIBANK search and original Schedule A/E records. Public services are
+unchanged. [TODO](./todo.md#now--legal-tender-internal-alpha) owns remaining work.
 
 ## Request and ownership boundary
 
@@ -115,3 +116,23 @@ records. Check unavailable domains and incomplete empty pages explicitly.
 Keep campaign receipts and outside spending separate; reported conduit
 associations and reference navigation add no second amount. Record live
 results before marking that acceptance complete.
+
+
+## Private preview checkpoint — 2026-10-24
+
+The bounded browser matrix passed 60 actions at 1440×900 and 390×844. It verified
+exact catalog/view pins, eight complete CITIBANK matches, all original fields
+against API responses, source reference boundaries, unavailable/empty domains,
+manual error retry, focus restoration and no horizontal overflow. An incomplete
+empty continuation is explicitly a browser-local fixture, not a real-corpus
+positive. Found Footy and btop smoke checks passed without unexpected errors.
+Native candidate/cycle/committee selects declare a dark color scheme after
+WebKit screenshot review. Full TypeScript/Vite build passes.
+
+Private artifacts are retained in Legal Tender's data root under
+`dumps/audits/fec/candidate-portal/2026-10-24/browser-03` and `browser-04-visual`;
+`browser-05-visual` passes the final native-select check after a timeout in
+`browser-04-visual`; `preview-01` retains source/validation/runtime evidence. The first two browser
+attempts record harness hostname/locator failures before correction. These
+checks establish a usable debug preview, not physical-device acceptance, saved
+investigations, release operations or terminal-source qualification.

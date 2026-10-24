@@ -25,17 +25,14 @@ Completed containment is in the history archive. The remaining follow-up is:
 The [development integration contract](./legal-tender.md) owns the existing
 Workspace route, private HTTP boundary and implementation limits.
 
-- [ ] Resolve the source-access activation blocker recorded in the
-  [integration contract](./legal-tender.md), then recreate only the dev BFF with
-  its new environment setting and verify reader readiness.
-- [ ] Validate the existing dev browser against the selected private Go reader:
-  candidate/cycle selection, orientation, evidence continuation, receipt pages
-  and literal-name search, original records, reported references and original
-  outside-spending records. Include unavailable domains, incomplete empty
-  continuations, request cancellation and visible upstream failures.
-- [ ] Record browser and private-service evidence before accepting M1. This
-  integration does not accept R1, terminal-person identity, pooled attribution,
-  general coverage or production deployment.
+- [ ] Review the working private debug preview with Vedanta before accepting the
+  product interface. Desktop/phone browser evidence and private-reader activation
+  are recorded in the [integration contract](./legal-tender.md#private-preview-checkpoint--2026-10-24).
+- [ ] Add saved investigations with exact source/view/policy/query/completion
+  state and verify reopening retained evidence without agent assistance.
+- [ ] Complete the owning project's private-release access/restart/rollback and
+  user walkthrough gates. Preview acceptance does not establish R1, terminal-person
+  identity, pooled attribution, general coverage or production deployment.
 
 ---
 

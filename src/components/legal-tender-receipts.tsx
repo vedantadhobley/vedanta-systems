@@ -46,7 +46,7 @@ export function LegalTenderReceipts({ data, onOpen, onIntent }: { data: FundingO
   const selected = data.receipt_paths.find(entry => entry.committee_id === committee) ?? data.receipt_paths[0]
   return <section className={panelClass} aria-labelledby="lt-receipts"><h3 id="lt-receipts" className="text-lg">Reported receipt occurrences</h3>
     <p className="text-sm">Availability: {stateText(data.receipt_record_access?.state ?? data.candidate_linked_receipt_state)}</p>
-    {selected ? <><label className="block space-y-1"><span>Receipt committee</span><select className={`${controlClass} w-full`} value={selected.committee_id} onChange={event => { onIntent(); setCommittee(event.target.value) }}>{data.receipt_paths.map(entry => <option key={entry.committee_id} value={entry.committee_id}>{entry.committee_id}</option>)}</select></label>
+    {selected ? <><label className="block space-y-1"><span>Receipt committee</span><select style={{ colorScheme: 'dark' }} className={`${controlClass} w-full`} value={selected.committee_id} onChange={event => { onIntent(); setCommittee(event.target.value) }}>{data.receipt_paths.map(entry => <option key={entry.committee_id} value={entry.committee_id}>{entry.committee_id}</option>)}</select></label>
       <ReceiptCommittee key={selected.path} entry={selected} onOpen={onOpen} onIntent={onIntent} /></> : <p>Receipt records unavailable for this candidate in the selected view. This does not mean zero receipts.</p>}
     <Limitations items={data.candidate_linked_receipt_limitations} title="Receipt evidence limits" />
   </section>
