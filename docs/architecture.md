@@ -58,7 +58,9 @@ Cycle, and Long Exposure are removed from navigation and route rendering.
 Their browser components and contexts remain as dormant source. Backend
 routes/services, data, and dependencies remain configured unchanged and may
 still run; this frontend cut does not retire those integrations. Photos is
-planned, with no agreed content, storage, or upload contract.
+planned, with no agreed content, storage, or upload contract. The development-only
+[Legal Tender alpha](./legal-tender.md) adds `/workspace/legal-tender` inside
+Workspace; its private-service and browser acceptance remain pending.
 
 Legacy `/about/*` URLs replace-navigate to `/`; legacy
 `/workspace/spin-cycle/*` and `/workspace/long-exposure/*` URLs replace-navigate
@@ -103,6 +105,17 @@ Express on `vedanta-systems-{env}-api` reaches other projects over the
 | `vs-{env}-api` | `nats:4222` | live-feed bridge — subscribes `found-footy.<env>.>`, fans to SSE |
 | `vs-{env}-api` | `garage:3900` | video/download — follows the Go API's 302 to a presigned Garage URL and re-streams the bytes (Garage isn't browser-reachable) |
 
+**Pattern B (HTTP) — Legal Tender**, development only:
+
+| Caller | Callee | Purpose |
+|---|---|---|
+| `vs-dev-api` | `legal-tender-dev-api:3000` | fixed, read-only candidate/evidence/source routes; preserve JSON bytes and source statuses |
+
+The [Legal Tender integration contract](./legal-tender.md) owns the explicit
+development mount, server-only configuration, route/query allowlist, body and
+deadline bounds. The private reader joins `luv-dev` only; browser access stays
+inside the existing frontend and BFF. No NATS or database integration is added.
+
 **Pattern A (direct DB) — retained integrations without a supported frontend**:
 
 | Caller | Callee | Network |
@@ -115,8 +128,8 @@ routes is outside the supported frontend plan.
 
 Found Footy has no direct MongoDB/MinIO peer. Long Exposure retains direct
 Postgres access; Spin Cycle's HTTP-proxy migration is not active work. A future
-scope decision must precede either migration. Legal Tender is not surfaced;
-any future integration must use Pattern B.
+scope decision must precede either migration. Legal Tender uses Pattern B
+for its development-only alpha; production remains outside this integration.
 
 ### Portal-owned external data — GitHub contributions
 
@@ -199,6 +212,7 @@ only frontend in the workspace.
 | Caddy dev tailnet hosts | `~/workspace/proxy/caddy/caddy.d/vedanta-systems.caddy` | `vedanta-systems-dev.<base-domain>` + `vedanta-systems-dev-api.<base-domain>` |
 | In-container nginx | `nginx.conf` | Crawler routing, internal webhook 404s, SSE/range handling |
 | Express + project routers | `src/server/index.ts`, `src/server/routes/<project>.ts` | Per-project routers (found-footy Pattern B; spin-cycle/long-exposure Pattern A) and the NATS-backed btop router in both environments |
+| Legal Tender dev BFF | `src/server/routes/legal-tender.ts` | Explicit development mount at `/api/legal-tender`; byte-preserving HTTP reader adapter |
 | GitHub contribution BFF | `src/server/routes/github.ts` | Fixed-user GraphQL projection; server-only token; 15-minute cache |
 | Vite dev proxy | `vite.config.ts` | `/api/*` → `vedanta-systems-dev-api:3001` |
 | OG card renderer | `src/server/og-card.ts` + `src/server/routes/found-footy.ts` | Runs in the existing API container; shares retained-target lookup with GUI links and includes video metadata only for available media. nginx blocks the public `/api/found-footy/og` path and routes crawlers internally. |

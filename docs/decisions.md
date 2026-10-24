@@ -426,3 +426,19 @@ Local/shared video-URL regressions also pass in both engines. Type-check,
 scoped lint, and asset build pass; built JavaScript/CSS contains no
 OverlayScrollbars module or stylesheet. Existing runtime engine-version and
 build-data/chunk warnings remain outside this preview's scope.
+
+
+## 2026-10-24 — Legal Tender investigator uses the existing development portal
+
+The user selected this portal for Legal Tender's user-facing workflow. Add a
+lazy, development-only Workspace route at `/workspace/legal-tender` and a narrow
+same-origin HTTP adapter at `/api/legal-tender`. Legal Tender retains all source,
+financial and identity meaning; the portal preserves exact JSON bytes in transit
+and exact numeric lexemes in browser display. No direct database integration or
+new event subscription is selected.
+
+The [integration contract](./legal-tender.md) owns the route, read limits and
+activation blocker. This implements a neutral investigator within the current
+shell; it does not resume the paused visual redesign. Production disables both
+the route and adapter. Source checks pass; retained-data browser acceptance and
+private release remain separate work.

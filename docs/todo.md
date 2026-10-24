@@ -20,6 +20,25 @@ Completed containment is in the history archive. The remaining follow-up is:
 
 ---
 
+## Now — Legal Tender internal alpha
+
+The [development integration contract](./legal-tender.md) owns the existing
+Workspace route, private HTTP boundary and implementation limits.
+
+- [ ] Resolve the source-access activation blocker recorded in the
+  [integration contract](./legal-tender.md), then recreate only the dev BFF with
+  its new environment setting and verify reader readiness.
+- [ ] Validate the existing dev browser against the selected private Go reader:
+  candidate/cycle selection, orientation, evidence continuation, receipt pages
+  and literal-name search, original records, reported references and original
+  outside-spending records. Include unavailable domains, incomplete empty
+  continuations, request cancellation and visible upstream failures.
+- [ ] Record browser and private-service evidence before accepting M1. This
+  integration does not accept R1, terminal-person identity, pooled attribution,
+  general coverage or production deployment.
+
+---
+
 ## Now — Found Footy presentation and media correctness
 
 Correctness work and outstanding validation are independent of the paused

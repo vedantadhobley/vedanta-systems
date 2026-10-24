@@ -11,6 +11,7 @@ import './App.css'
 
 const FoundFootyRoute = lazy(() => import('@/routes/found-footy'))
 const VedantaSystemsRoute = lazy(() => import('@/routes/vedanta-systems'))
+const LegalTenderRoute = import.meta.env.DEV ? lazy(() => import('@/routes/legal-tender')) : null
 
 // Project descriptions for the workspace page
 const projectDescriptions: Record<string, { name: string; blurb: string }> = {
@@ -38,6 +39,11 @@ const folderContents: Record<string, FolderContent[]> = {
     { name: 'vedanta-systems', path: '~/workspace/vedanta-systems', type: 'folder' },
     { name: 'found-footy', path: '~/workspace/found-footy', type: 'folder' },
   ],
+}
+
+if (import.meta.env.DEV) {
+  folderContents['~/workspace'].push({ name: 'legal-tender', path: '~/workspace/legal-tender', type: 'folder' })
+  projectDescriptions['~/workspace/legal-tender'] = { name: 'legal-tender', blurb: 'Candidate funding evidence, reported receipt occurrences, and outside spending. Development preview.' }
 }
 
 // Convert URL path to file system path
@@ -78,6 +84,9 @@ function getPathSegmentsFromUrl(url: string): PathSegment[] {
     ],
   }
 
+  if (import.meta.env.DEV && fsPath === '~/workspace/legal-tender') {
+    return [...pathMap['~/workspace'], { name: 'legal-tender', path: fsPath, icon: 'folder' }]
+  }
   return pathMap[fsPath] || pathMap['~']
 }
 
@@ -132,6 +141,12 @@ function DirectoryListing() {
           {fsPath === '~/workspace/vedanta-systems' && (
             <Suspense fallback={<div role="status" className="font-mono text-corpo-text/50">Loading system monitors...</div>}>
               <VedantaSystemsRoute />
+            </Suspense>
+          )}
+
+          {import.meta.env.DEV && LegalTenderRoute && fsPath === '~/workspace/legal-tender' && (
+            <Suspense fallback={<div role="status" className="font-mono text-corpo-text/50">Loading Legal Tender…</div>}>
+              <LegalTenderRoute />
             </Suspense>
           )}
 

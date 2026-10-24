@@ -52,6 +52,8 @@ services:
       # Found Footy — Pattern B: proxy the Go read API (reshaped to the legacy
       # frontend shape in src/server/routes/found-footy.ts).
       - FOUND_FOOTY_API_URL=http://found-footy-dev-api:8081
+      # Server-only private Legal Tender reader; dev HTTP adapter only.
+      - LEGAL_TENDER_API_URL=http://legal-tender-dev-api:3000
       # Live-feed bridge: subscribe found-footy.> on the workspace NATS, fan to SSE.
       - NATS_URL=nats://nats.luv-dev:4222
       - BTOP_NODES=luv,joi
