@@ -374,3 +374,23 @@ space, and cross-path history. Type-check, scoped lint, and the production
 asset build pass. Existing build warnings remain. This is dev acceptance, not
 physical-iPhone acceptance or production deployment; mobile browser bars,
 keyboard, momentum, rotation, and installed-app behavior remain device gates.
+
+## 2026-10-23 — isolate the contained shell from document overscroll
+
+Mobile preview feedback exposed a gap in the contained shell: its viewport
+grid fit correctly, but the document and body still computed to vertical
+`overflow: auto`, with no vertical overscroll boundary. Short-page geometry
+checks could pass while the outer page remained eligible for edge gestures.
+
+Let `AppShell` own a contained-only root class and remove it on unmount. Disable
+outer overflow and vertical overscroll, and suppress vertical overscroll on the
+native inner scroll surface. Do not intercept touch events or hide the real
+content scrollbar. Keep document mode and production profile selection unchanged.
+The [shell contract](./plans/frontend-shell.md#contained-application-profile)
+owns the details. Regression assertions check computed ownership as well as
+geometry; physical iOS bounce/indicator acceptance remains unverified.
+
+The root-ownership regression failed on mobile-sized WebKit before the change
+and passes afterward. The full shell smoke and contained layout matrices,
+type-check, scoped lint, asset build, and documentation link checks pass.
+Nothing was deployed to production.

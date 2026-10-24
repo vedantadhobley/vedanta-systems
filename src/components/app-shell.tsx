@@ -36,6 +36,15 @@ export function AppShell({ children, currentPath, onNavigate }: AppShellProps) {
 
   useLayoutEffect(() => {
     if (profile !== 'contained') return
+    // Constraining the grid alone leaves the viewport eligible for overscroll.
+    // The shell, not individual routes, owns this document boundary.
+    const root = document.documentElement
+    root.classList.add('shell-contained')
+    return () => root.classList.remove('shell-contained')
+  }, [profile])
+
+  useLayoutEffect(() => {
+    if (profile !== 'contained') return
     return surface.subscribe(() => {
       positions.current.set(activeEntry.current, surface.read().top)
     })

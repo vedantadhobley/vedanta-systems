@@ -101,6 +101,14 @@ Standalone mobile remains on document scrolling unless explicitly previewed.
 
 The content surface is keyboard-focusable and named `Page content`. Native
 wheel, keyboard, focus scrolling, and scrollbar drag remain browser operations.
+For the contained profile only, `AppShell` attaches a root class that disables
+outer `html`/`body` overflow and vertical overscroll; it removes the class on
+unmount. The inner surface also disables vertical overscroll so edge gestures
+do not chain into the page or produce a second bounce surface. Constraining
+the grid's height alone does not establish that boundary. This uses native
+[CSS overscroll control](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/overscroll-behavior),
+not touch-event cancellation, a fixed body, or a fake scrollbar. Real iPhone
+edge gestures and keyboard/zoom behavior still require physical acceptance.
 Bottom navigation and diagnostics consume the same shell-provided scroll owner;
 the retained-space component uses that owner's viewport bottom, excluding nav.
 The surface has no transforms or paint containment, so existing fixed video

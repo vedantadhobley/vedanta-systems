@@ -115,10 +115,17 @@
     overflow: hidden;
   }
 
+  html.shell-contained,
+  html.shell-contained body {
+    overflow: hidden;
+    overscroll-behavior-y: none;
+  }
+
   .app-shell-contained > .content-scroll {
     min-height: 0;
     min-width: 0;
     overflow-y: auto;
+    overscroll-behavior-y: none;
     padding-bottom: 0;
     scrollbar-gutter: stable;
   }

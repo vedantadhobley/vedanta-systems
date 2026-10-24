@@ -38,6 +38,12 @@ function checkGeometry(geometry, profile, { short = false } = {}) {
     assert.ok(geometry.documentHeight <= geometry.documentClientHeight + tolerance,
       `no outer document vertical overflow: ${JSON.stringify(geometry)}`)
     assert.equal(geometry.overflowY, 'auto', 'the content element owns native overflow')
+    assert.equal(geometry.rootOverflowY, 'hidden', 'the document cannot act as a second scroll owner')
+    assert.equal(geometry.bodyOverflowY, 'hidden', 'the body cannot act as a second scroll owner')
+    assert.equal(geometry.rootOverscrollY, 'none', 'the viewport cannot bounce behind the contained surface')
+    assert.equal(geometry.ownerOverscrollY, 'none', 'short content and boundaries cannot chain or bounce')
+  } else {
+    assert.notEqual(geometry.rootOverflowY, 'hidden', 'document profile keeps native root scrolling')
   }
   if (short) {
     near(geometry.scrollTop, 0, 'short route resets the active owner')
@@ -102,6 +108,10 @@ async function run({ name, engine, options, profile, override }) {
         viewportRight: contained ? rect.right : innerWidth,
         gutterWidth: contained ? owner.offsetWidth - owner.clientWidth : innerWidth - root.clientWidth,
         overflowY: getComputedStyle(owner).overflowY,
+        rootOverflowY: getComputedStyle(document.documentElement).overflowY,
+        bodyOverflowY: getComputedStyle(document.body).overflowY,
+        rootOverscrollY: getComputedStyle(document.documentElement).overscrollBehaviorY,
+        ownerOverscrollY: getComputedStyle(owner).overscrollBehaviorY,
         navTop: navRect.top, navBottom: navRect.bottom, navInsideOwner: surface.contains(nav),
         headerTop: headerRect.top, headerBottom: headerRect.bottom,
         documentScrollTop: root.scrollTop, documentHeight: root.scrollHeight,

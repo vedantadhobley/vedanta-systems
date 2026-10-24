@@ -84,6 +84,11 @@ the engine exposes a gutter, header scroll-away, stationary bottom navigation,
 the contained scrollbar/navigation boundary, scroll-to-top, resize across a
 width breakpoint, and long-to-short route reset. The desktop default also
 checks cross-path Back/Forward offset restoration using controlled btop frames.
+Computed-style checks require contained root/body overflow isolation and
+vertical overscroll suppression on the root and content owner; document mode
+must retain its root scrolling. These assertions catch a missing ownership
+boundary even when a short document has no positive scroll range. They do not
+simulate iOS rubber-banding or prove that its overlay indicator never flashes.
 Mobile WebKit uses owner scrolling to check geometry; it does not claim native
 wheel/touch delivery.
 
