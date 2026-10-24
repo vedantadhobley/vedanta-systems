@@ -20,19 +20,16 @@ Completed containment is in the history archive. The remaining follow-up is:
 
 ---
 
-## Now — Legal Tender internal alpha
+## Deferred — Legal Tender product frontend
 
-The [development integration contract](./legal-tender.md) owns the existing
-Workspace route, private HTTP boundary and implementation limits.
+The [frontend handoff](./legal-tender.md) records the withdrawn portal
+integration and historical debug-preview evidence. Legal Tender owns its
+separate project-local development viewer and backend release work.
 
-- [ ] Review the working private debug preview with Vedanta before accepting the
-  product interface. Desktop/phone browser evidence and private-reader activation
-  are recorded in the [integration contract](./legal-tender.md#private-preview-checkpoint--2026-10-24).
-- [ ] Add saved investigations with exact source/view/policy/query/completion
-  state and verify reopening retained evidence without agent assistance.
-- [ ] Complete the owning project's private-release access/restart/rollback and
-  user walkthrough gates. Preview acceptance does not establish R1, terminal-person
-  identity, pooled attribution, general coverage or production deployment.
+- [ ] The dedicated frontend agent should design the product interface with
+  Vedanta. Agree the portal scope and transport contract before adding a route,
+  navigation entry or BFF adapter. The earlier debug screen is reference evidence,
+  not an accepted product interface.
 
 ---
 

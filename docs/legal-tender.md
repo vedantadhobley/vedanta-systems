@@ -1,122 +1,59 @@
-# Legal Tender development integration
+# Legal Tender frontend handoff
 
-Legal Tender's internal alpha belongs in the existing Workspace at
-`/workspace/legal-tender`. The route and its navigation entry are development
-only. This is a bounded candidate-record explorer; it does not establish R1
-release acceptance, general candidate coverage, terminal-person identity,
-pooled-dollar attribution or production availability.
+The Legal Tender portal integration is withdrawn. The source frontend has no
+Legal Tender route, navigation entry or lazy import, and Express has no
+`/api/legal-tender` mount. Development Compose no longer configures
+`LEGAL_TENDER_API_URL`. The former URL uses the portal's ordinary unknown-path
+fallback and displays no Legal Tender entry.
 
-The private debug preview is running at
-`http://vedanta-systems-dev.luv/workspace/legal-tender`. The Go reader mounts
-selected exact-byte staging copies as UID/GID 1000; original permissions are
-unchanged. The development BFF now has its configured backend URL. Desktop
-Chromium and phone-sized WebKit pass retained-data browser checks, including
-complete CITIBANK search and original Schedule A/E records. Public services are
-unchanged. [TODO](./todo.md#now--legal-tender-internal-alpha) owns remaining work.
+Legal Tender owns a standalone development viewer in its own repository. That
+viewer is a backend inspection tool. Vedanta assigns product-interface design
+to the dedicated frontend agent; the earlier portal debug screen was provisional
+reference code, not an accepted product interface. The
+[deferred frontend task](./todo.md#deferred--legal-tender-product-frontend)
+requires a new scope and transport decision before portal integration resumes.
 
-## Request and ownership boundary
+## Ownership for future product work
 
-```text
-browser /workspace/legal-tender
-  -> same-origin /api/legal-tender/v1/...
-  -> existing Vite /api proxy
-  -> vedanta-systems-dev-api:3001 (Express)
-  -> legal-tender-dev-api:3000 over luv-dev (private Go HTTP reader)
-```
+Legal Tender remains the authority for source records, financial results,
+evidence qualification, search results and continuation. Browser code owns
+display and interaction. A future portal adapter would own transport under the
+[Pattern B boundary](./architecture.md#cross-project--the-data-plane).
+Preserve exact money and source ordinals, selected view pins, unavailable and
+incomplete evidence, and separate campaign receipts from outside spending.
+Reported conduit associations and reference navigation add no second amount.
 
-The portal owns presentation and the narrow Pattern B HTTP adapter. Legal
-Tender owns the selected immutable catalog, original source records, financial
-policies, evidence membership and query semantics. The reader is a separate
-private backend service, with no browser hostname, Caddy route or host port.
-The portal adds no database peer or NATS subscription for this integration.
-See the [architecture](./architecture.md#cross-project--the-data-plane) for
-shared-network ownership and [workspace routing](../../../vedanta-dhobley/docs/topology.md#repos-map)
-for the owning repositories.
+This source change does not alter production declarations, Caddy routing or
+Legal Tender's reader service. Existing development containers are not recreated
+to remove their old environment. The absence of the Express mount makes that
+retained URL inert. Current runtime and viewer details belong in Legal Tender's
+owning repository, routed through the
+[workspace repository map](../../../vedanta-dhobley/docs/topology.md#repos-map).
 
-`docker-compose.dev.yml` sets only the API container's server-side
-`LEGAL_TENDER_API_URL=http://legal-tender-dev-api:3000`. The frontend uses
-relative same-origin paths and receives no configured backend URL or secret.
-No `VITE_*` setting is needed. The API already joins `luv-dev`.
+## Withdrawn portal preview
 
-`src/server/index.ts` mounts `/api/legal-tender` only when
-`NODE_ENV` is exactly `development` and the URL is configured. Production,
-other environments and missing configuration do not mount it, including when
-a production process accidentally receives the URL. The URL must be an HTTP(S)
-origin without credentials, path, query or fragment. This integration changes
-no production Compose, nginx or Caddy declaration.
+On 2026-10-24, the debug screen used `/workspace/legal-tender` in the existing
+development portal. Its same-origin `/api/legal-tender/v1/...` adapter forwarded
+bounded GET requests to the private Go reader at `legal-tender-dev-api:3000`
+over `luv-dev`. The adapter preserved raw JSON bytes, source error statuses and
+read-only route restrictions. It added no database peer or NATS subscription.
+That route, adapter and their test-only browser setup are removed from source.
 
-## HTTP adapter contract
+The checkpoint below is historical acceptance evidence for that withdrawn
+preview. It establishes no current portal availability, R1 release acceptance,
+general candidate coverage, terminal-person identity, pooled attribution or
+production deployment. Saved investigations and private-release operations
+remain with Legal Tender rather than this portal's backlog.
 
-The browser prefixes the source API's returned `/v1/...` paths with
-`/api/legal-tender`. Source paths in JSON remain unchanged. The adapter accepts
-only GET and the following source route families. Each path segment must be
-literal letters, digits, underscores or hyphens; cycles contain four digits
-and receipt ordinals are positive canonical decimal integers.
+## Withdrawal verification — 2026-10-24
 
-| Source path after `/v1/candidates` | Query keys |
-|---|---|
-| none: catalog | none |
-| `/{candidate}/cycles/{cycle}/funding/{view}` | none |
-| `/{candidate}/cycles/{cycle}/funding/{view}/evidence/{kind}` | `limit`, `cursor` |
-| `/{candidate}/cycles/{cycle}/funding/{view}/receipts/{committee}` | `limit`, `cursor` |
-| `/{candidate}/cycles/{cycle}/funding/{view}/receipts/{committee}/search` | `name`, `limit`, `cursor` |
-| `/{candidate}/cycles/{cycle}/funding/{view}/receipts/{committee}/{ordinal}` | none |
-| `/{candidate}/cycles/{cycle}/funding/{view}/receipts/{committee}/{ordinal}/references` | none |
-| `/{candidate}/cycles/{cycle}/funding/{view}/outside-spending/{interpretation}/record` | none |
-
-The Go reader's legacy `/{candidate}/funding/{view}` orientation and
-`/{candidate}/funding/{view}/evidence/{kind}` aliases are also allowlisted,
-with the same query restrictions. New navigation uses cycle-qualified paths.
-No health, write, trigger, admin or arbitrary upstream path is exposed.
-
-The adapter rejects unknown, repeated, empty or malformed query parameters and
-request targets above 4,096 characters. Go validates query values, cursor pins,
-selected candidate/cycle/view membership and source access. The adapter
-preserves accepted query bytes and does not normalize names or interpret
-cursor contents. Raw path validation rejects traversal, encoded separators,
-backslashes and duplicate slashes before URL resolution.
-
-Successful and source-error JSON bodies pass through as bytes with their
-original status. The adapter never parses or reserializes them: money and
-ordinals may exceed JavaScript's safe integer range. Browser decoding must
-preserve those values before rendering. Navigation, unavailable domains,
-conflicts and incomplete search continuation retain the source's meaning;
-an empty continuing page is not a complete search.
-
-The complete body must fit within 1 MiB before the adapter sends it. The
-upstream deadline is 20 seconds and covers headers and body reads; browser
-disconnection cancels the upstream request. Redirects are not followed and
-non-JSON responses are rejected. Transport, partial-read and size failures
-return generic 502 JSON; a deadline returns generic 504 JSON. Error bodies do
-not include backend URLs, filesystem paths or exceptions. Source JSON errors
-retain their original non-success status. Nothing is cached or replaced with
-an empty success. Responses set `Cache-Control: no-store` and
-`X-Content-Type-Options: nosniff`; only bounded numeric `Retry-After` values
-are copied. Browser cookies/authorization and arbitrary upstream headers are
-not forwarded.
-
-## Validation and acceptance
-
-Run the offline HTTP adapter tests in the existing API container:
-
-```sh
-docker exec vedanta-systems-dev-api node --import tsx --test src/server/routes/legal-tender.test.ts
-```
-
-They exercise fixed routing, query restrictions, raw money/ordinal bytes,
-source-error statuses, production disabling, redirect/header isolation,
-bounded reads, failed streams, timeouts, cancellation and absence of stale
-fallbacks. The mock upstream is local to each test; no selected source corpus,
-model endpoint or production service is used.
-
-Browser and selected-reader acceptance must cover candidate/cycle selection,
-orientation, evidence continuation, receipts and literal-name search, complete
-original records, reported-reference drilldown and original outside-spending
-records. Check unavailable domains and incomplete empty pages explicitly.
-Keep campaign receipts and outside spending separate; reported conduit
-associations and reference navigation add no second amount. Record live
-results before marking that acceptance complete.
-
+TypeScript/Vite build, scoped source lint, development Compose validation and
+changed-document file links pass. Chromium desktop and phone-sized WebKit checked
+`/workspace`, the former route and a nested former-route URL. All show no Legal
+Tender entry, request no removed module/API and raise no page error. The normal
+development origin returns 404 for `/api/legal-tender/v1/candidates`; the BFF
+health endpoint remains 200. These checks used existing development services
+without recreating them. Physical-device acceptance is not claimed.
 
 ## Private preview checkpoint — 2026-10-24
 

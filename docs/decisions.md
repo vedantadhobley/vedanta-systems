@@ -453,3 +453,18 @@ no second UI container, hostname or public deployment is needed. Native selects
 keep browser interaction and use a dark color scheme. The
 [integration checkpoint](./legal-tender.md#private-preview-checkpoint--2026-10-24)
 records browser acceptance and remaining release limits.
+
+
+## 2026-10-24 — withdraw Legal Tender portal integration
+
+Vedanta selected a standalone Legal Tender development viewer in its owning
+repository and assigned product-interface design to the dedicated frontend
+agent. This supersedes both earlier 2026-10-24 decisions to put the investigator
+and debug preview in this portal.
+
+Remove the development route, navigation, lazy import, Express adapter mount,
+Compose URL and integration-only source/test files. Preserve the dated browser
+checkpoint as historical evidence. No production declaration or service is
+changed, and the Legal Tender reader remains owned by its backend workstream.
+A future product integration requires the frontend agent's scope and transport
+decision with Vedanta. The [frontend handoff](./legal-tender.md) owns this boundary.

@@ -6,9 +6,11 @@ BFF. Workspace ingress, node deployment, and producers have other owners.
 About/resume, Spin Cycle, and Long Exposure are outside the supported frontend
 scope. Their dormant source, backend integrations, and data remain intact;
 removing navigation is not permission to delete them. Photos is planned, with
-no agreed content, storage, or upload contract. The development-only
-[Legal Tender alpha](./docs/legal-tender.md) belongs inside Workspace. The
-[architecture](./docs/architecture.md#frontend-runtime) owns these boundaries.
+no agreed content, storage, or upload contract. Legal Tender uses its own
+development viewer; its portal integration is withdrawn. The dedicated frontend
+agent owns any future product interface with Vedanta. The
+[Legal Tender handoff](./docs/legal-tender.md) and
+[architecture](./docs/architecture.md#frontend-runtime) own these boundaries.
 
 Read [the documentation index](./docs/README.md) before searching the docs.
 Workspace-wide rules and cross-project routing live in
@@ -25,8 +27,8 @@ Workspace-wide rules and cross-project routing live in
   navigable dates, and carryover.
 - [Found Footy media](./docs/found-footy-media.md) — playback, retained shares,
   overlay entry/dismissal, and browser-history behavior.
-- [Legal Tender](./docs/legal-tender.md) — development-only Workspace route,
-  private Pattern B adapter, source ownership and acceptance.
+- [Legal Tender](./docs/legal-tender.md) — withdrawn portal integration,
+  frontend ownership and historical preview evidence.
 - [btop](./docs/btop.md) — telemetry transport; its linked source, recovery,
   production, and browser-acceptance docs own the detailed evidence.
 - [Frontend re-foundation](./docs/plans/frontend-refoundation.md) — migration
@@ -75,9 +77,9 @@ workspace's documented naming exception.
   Do not add direct database peers. Spin Cycle and Long Exposure backend
   integrations retain their documented Pattern-A boundaries unchanged; their
   modernization is not active work.
-- Legal Tender stays development only and uses its private Go HTTP reader.
-  Preserve source money/ordinal bytes, exact view navigation and unavailable or
-  incomplete evidence states. Its topic contract owns route and transport limits.
+- Legal Tender development work stays in its owning repository. Do not restore
+  its portal route or BFF adapter without a frontend integration decision. The
+  dedicated frontend agent owns product design with Vedanta.
 - Found Footy owns football meaning. The BFF preserves its public projection
   and handles transport/recovery; React owns display, timezone grouping,
   explicit-field sorting, disclosure, and browser lifecycle. Use the topic

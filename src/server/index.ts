@@ -7,7 +7,6 @@ import { createSpinCycleRouter } from './routes/spin-cycle'
 import { createLongExposureRouter } from './routes/long-exposure'
 import { createGitHubRouter } from './routes/github'
 import { createBtopRouter } from './routes/btop'
-import { createLegalTenderRouter } from './routes/legal-tender'
 
 const app = express()
 app.use(cors())
@@ -80,13 +79,6 @@ if (!githubConfig.token) {
 // Endpoints: /api/found-footy/health, /api/found-footy/fixtures, /api/found-footy/stream, etc.
 const foundFootyRouter = createFoundFootyRouter(foundFootyConfig)
 app.use('/api/found-footy', foundFootyRouter)
-
-// Legal Tender — bounded, read-only Pattern B adapter, explicit development only.
-const legalTenderRouter = createLegalTenderRouter({
-  apiUrl: process.env.LEGAL_TENDER_API_URL || '',
-  environment: process.env.NODE_ENV,
-})
-if (legalTenderRouter) app.use('/api/legal-tender', legalTenderRouter)
 
 // Spin Cycle - Claim verification pipeline
 // Endpoints: /api/spin-cycle/health, /api/spin-cycle/transcripts, /api/spin-cycle/claims/:id, /api/spin-cycle/stream, etc.

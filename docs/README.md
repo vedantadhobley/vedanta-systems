@@ -10,8 +10,8 @@ another status summary.
 
 - [Architecture](./architecture.md) — request paths, service boundaries,
   networks, and project integration patterns.
-- [Legal Tender development integration](./legal-tender.md) — development-only
-  Workspace alpha, private HTTP adapter, source boundaries and acceptance.
+- [Legal Tender frontend handoff](./legal-tender.md) — withdrawn portal
+  integration, future frontend ownership and historical preview evidence.
 - [btop integration](./btop.md) — legacy and target deployment, private
   exporter boundary, control-plane relay, NATS frames, and browser SSE.
 - [btop source and profile](./btop-source.md) — source authority,
