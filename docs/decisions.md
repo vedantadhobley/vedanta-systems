@@ -468,3 +468,17 @@ checkpoint as historical evidence. No production declaration or service is
 changed, and the Legal Tender reader remains owned by its backend workstream.
 A future product integration requires the frontend agent's scope and transport
 decision with Vedanta. The [frontend handoff](./legal-tender.md) owns this boundary.
+
+## 2026-10-27 — render producer-owned dismissal subtype
+
+Consume optional `presentation.dismissal_type` without deriving football
+meaning in the browser. Only a red-card event with exact `second_yellow` gets
+stacked yellow/red cards; every other red-card subtype uses one red card.
+Keep the producer label for visible text and accessibility. Preserve unknown
+values through transport so future producer additions degrade to one red card.
+
+The BFF already forwards the complete presentation object. This needs an
+optional type declaration and regressions, not a new adapter or message route.
+The [live-data contract](./found-footy-live-data.md#fixture-contract) owns the
+behavior. Release the scoped frontend on the existing production baseline;
+unfinished development shell work is not part of this change.

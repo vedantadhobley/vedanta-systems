@@ -83,6 +83,18 @@ Genuinely ambiguous boundaries remain null without changing the goal layout.
 Event rows, video titles, and sharing-card goal scorelines use the same
 formatter; sharing cards strip its UI highlighting markers.
 
+For `kind: red_card`, the optional `presentation.dismissal_type` selects the
+card icon. Only `second_yellow` adds a yellow card slightly above/left behind
+the red card. `unspecified`, null, missing, and unrecognized values retain one
+red card. Other event kinds never receive a card icon. The producer's
+`presentation.label` remains the visible and accessible label; neither English
+text, provider details, nor booking history supplies a missing subtype.
+Snapshots, search, targeted reads, and authoritative fixture/event replacements
+preserve the field unchanged. Missing-parent recovery and NATS/SSE are unchanged.
+The [dismissal browser regression](../tests/found-footy-dismissal.mjs) checks
+rendering, accessibility, card geometry, and live corrections on Chromium and
+mobile-sized WebKit.
+
 ## NATS to SSE mapping
 
 ### Account cutover preparation (2026-09-10)
