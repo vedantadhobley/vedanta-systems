@@ -10,6 +10,7 @@ import type {
   SharedMediaState,
 } from '@/types/found-footy'
 import { cn } from '@/lib/utils'
+import { EventCardIcon } from '@/components/event-card-icon'
 import { useTimezone } from '@/contexts/timezone-context'
 import { useTransientScrollSpace } from '@/lib/use-transient-scroll-space'
 import {
@@ -1151,13 +1152,7 @@ function EventItem({ event, fixture, isExpanded, onToggle, onOpenVideo, isSearch
         <div className="flex-1 min-w-0">
           {/* Title line: score at moment of goal (or carded team for a red card) */}
           <div className="flex items-center gap-2">
-            {event.kind === 'red_card' && (
-              <span
-                className="inline-block flex-shrink-0"
-                style={{ width: '10px', height: '14px', background: '#e5484d' }}
-                title="Red card"
-              />
-            )}
+            <EventCardIcon event={event} />
             {event.kind === 'missed_penalty' && (
               <span className="inline-flex flex-shrink-0" title="Penalty missed">
                 <RiCloseFill className="w-3.5 h-3.5" style={{ color: '#e5484d' }} />

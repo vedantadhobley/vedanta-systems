@@ -71,6 +71,7 @@ interface GoEvent {
   assist: { id: number; name: string } | null
   presentation: {
     label: string
+    dismissal_type?: 'second_yellow' | 'unspecified' | null
     team_side: 'home' | 'away' | null
     score_before: { home: number; away: number } | null
     score_after: { home: number; away: number } | null
