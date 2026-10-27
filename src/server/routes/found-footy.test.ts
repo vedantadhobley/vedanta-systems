@@ -170,6 +170,45 @@ test('search passes through authoritative provenance as a flat fixture collectio
   assert.equal('results' in body, false)
 })
 
+test('snapshot, targeted fixture, search, and retained event reads preserve dismissal subtype unchanged', async t => {
+  const eventId = goEvent().id
+  const variants = ['second_yellow', 'unspecified', null, undefined, 'future_subtype'].map(dismissalType => ({
+    ...goEvent(), kind: 'red_card', type: 'Card', detail: 'Yellow-Red Card',
+    presentation: {
+      ...goEvent().presentation, label: 'Second Yellow Card', score_before: null, score_after: null,
+      ...(dismissalType === undefined ? {} : { dismissal_type: dismissalType }),
+    },
+  }))
+  let sourceEvent = variants[0]
+  const paths: string[] = []
+  const base = await startPortal(t, (request, response) => {
+    paths.push(request.url!)
+    const source = { ...goFixture(), events: [sourceEvent], search_match: {
+      competition: false, home_team: false, away_team: false,
+      events: [{ event_id: eventId, player: true, assist: false }],
+    } }
+    response.setHeader('Content-Type', 'application/json')
+    response.end(JSON.stringify(request.url === `/api/v1/events?ids=${eventId}` ? [sourceEvent] : [source]))
+  })
+  for (const variant of variants) {
+    sourceEvent = variant
+    paths.length = 0
+    for (const path of ['/fixtures', '/fixtures?ids=1', '/search?q=scorer', `/event/${eventId}`]) {
+      const response = await fetch(`${base}${path}`)
+      assert.equal(response.status, 200)
+      const body = await response.json() as { fixtures?: Fixture[]; fixture?: Fixture }
+      const received = (body.fixture || body.fixtures![0]).events[0]
+      // Neither provider detail nor the label may supply a missing subtype.
+      assert.equal(received.kind, 'red_card')
+      assert.deepEqual(received.presentation, sourceEvent.presentation)
+    }
+    assert.deepEqual(paths, [
+      '/api/v1/fixtures', '/api/v1/fixtures?ids=1', '/api/v1/search?q=scorer',
+      `/api/v1/events?ids=${eventId}`, '/api/v1/fixtures?ids=1',
+    ])
+  }
+})
+
 test('targeted fixture recovery forwards only validated IDs', async t => {
   const paths: string[] = []
   const base = await startPortal(t, (request, response) => {

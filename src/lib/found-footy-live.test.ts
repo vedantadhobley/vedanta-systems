@@ -304,6 +304,40 @@ test('targeted event replacements accept known, unknown, and corrected score con
   }
 })
 
+test('dismissal subtype survives validation and authoritative fixture and event replacements unchanged', () => {
+  const source = fixture(1, 'playing', '2H', '2026-08-30T11:10:00Z')
+  source.events = [{ ...event(), kind: 'red_card', presentation: {
+    ...event().presentation, label: 'Second Yellow Card', score_before: null, score_after: null,
+  } }]
+  for (const dismissalType of ['second_yellow', 'unspecified', null, undefined, 'future_subtype']) {
+    const replacement = {
+      ...source.events[0], presentation: {
+        ...source.events[0].presentation,
+        ...(dismissalType === undefined ? {} : { dismissal_type: dismissalType }),
+      },
+    }
+    const snapshot: unknown = { fixtures: [{ ...source, events: [replacement] }] }
+    assert.ok(isFixturesResponse(snapshot))
+    assert.deepEqual(snapshot.fixtures[0].events[0].presentation, replacement.presentation)
+    const search: unknown = { ...snapshot, query: 'scorer', totalFixtures: 1,
+      fixtures: snapshot.fixtures.map(item => ({ ...item, search_match: {
+        competition: false, home_team: false, away_team: false, events: [],
+      } })),
+    }
+    assert.equal(isSearchResponse(search), true)
+    for (const update of [
+      { type: 'fixture_update', fixture_ids: [1], fixtures: snapshot.fixtures },
+      { type: 'event_update', fixture_id: 1, event_id: replacement.id, event: replacement },
+    ]) {
+      assert.ok(isFootyLiveEvent(update))
+      const rows = applyFootyLiveEvent([source], update)
+      assert.deepEqual(rows[0].events[0].presentation, replacement.presentation)
+      assert.equal(rows[0].events[0].kind, 'red_card')
+      assert.equal(rows[0].last_activity_at, source.last_activity_at)
+    }
+  }
+})
+
 test('live validation rejects mismatched and legacy event updates', () => {
   const update = { type: 'event_update', fixture_id: 1, event_id: event().id, event: event() }
   assert.equal(isFootyLiveEvent(update), true)
@@ -356,6 +390,28 @@ test('parent recovery replaces from a complete fixture and replays newer event u
   journal.record({ type: 'event_update', fixture_id: 1, event_id: completed.id, event: completed })
   const recovered = await recoverFootyParent(1, async () => ({ fixtures: [source] }), journal, cursor)
   assert.equal(recovered?.events[0].presentation_state, 'complete')
+})
+
+test('missing-parent recovery preserves dismissal subtype and replays a later correction', async () => {
+  const source = fixture(1, 'playing', '2H', '2026-08-30T11:10:00Z')
+  const card: FootyEvent = { ...event(), kind: 'red_card', presentation: {
+    ...event().presentation, label: 'Red Card', dismissal_type: 'unspecified',
+    score_before: null, score_after: null,
+  } }
+  source.events = [card]
+  const journal = createFootyLiveJournal()
+  const cursor = journal.revision()
+  journal.record({ type: 'event_update', fixture_id: 1, event_id: card.id, event: card })
+  assert.deepEqual(journal.missingEvents([], cursor), [{ fixtureId: 1, eventId: card.id, after: cursor }])
+  const corrected: FootyEvent = { ...card, presentation: {
+    ...card.presentation, label: 'Second Yellow Card', dismissal_type: 'second_yellow',
+  } }
+  journal.record({ type: 'event_update', fixture_id: 1, event_id: card.id, event: corrected })
+  const recovered = await recoverFootyParent(1, async () => ({ fixtures: [source] }), journal, cursor)
+  assert.deepEqual(recovered?.events[0].presentation, corrected.presentation)
+  assert.equal(recovered?.events[0].id, card.id)
+  assert.equal(recovered?.last_activity_at, source.last_activity_at)
+  assert.equal(source.events[0].presentation.dismissal_type, 'unspecified')
 })
 
 test('parent recovery never invents a missing event and honors authoritative removal', async () => {

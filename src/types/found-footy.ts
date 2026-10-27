@@ -44,6 +44,7 @@ export type TeamSide = 'home' | 'away'
 
 export interface EventPresentation {
   label: string
+  dismissal_type?: 'second_yellow' | 'unspecified' | null
   team_side: TeamSide | null
   score_before: ScoreContext | null
   score_after: ScoreContext | null
