@@ -10,13 +10,12 @@ const league = {
 }
 const event = (id, fixtureId, shareId) => ({
   id, fixture_id: fixtureId, kind: 'goal', presentation_state: 'complete',
-  minute: 55, extra: null, team: { id: fixtureId * 2, name: 'Home' },
+  minute: 55, extra: null, period: 'second_half', team: { id: fixtureId * 2, name: 'Home' },
   player: { id: 10, name: 'Test Scorer' }, assist: null,
   presentation: {
     label: 'Goal', team_side: 'home',
     score_before: { home: 0, away: 0 }, score_after: { home: 1, away: 0 },
   },
-  debounce_count: 3,
   videos: [{
     share_id: shareId, url: `/api/found-footy/video/${shareId}`, rank: 1,
     verified: true, extracted_minute: 55, popularity: 1,

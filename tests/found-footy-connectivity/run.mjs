@@ -35,13 +35,12 @@ const fixture = (id, day, state, home, away, events = []) => ({
 })
 const event = {
   id: '3b414e73-58ef-4e97-9733-41f546bda044', fixture_id: 1, kind: 'goal',
-  presentation_state: 'complete', minute: 55, extra: null,
+  presentation_state: 'complete', minute: 55, extra: null, period: 'second_half',
   team: { id: 2, name: 'Carry Home' }, player: { id: 10, name: 'Test Scorer' }, assist: null,
   presentation: {
     label: 'Goal', team_side: 'home',
     score_before: { home: 0, away: 0 }, score_after: { home: 1, away: 0 },
   },
-  debounce_count: 3,
   videos: [{
     share_id: 's_test', url: '/api/found-footy/video/s_test', rank: 1, verified: true,
     extracted_minute: 55, popularity: 1, width: 1280, height: 720, duration_ms: 1000,

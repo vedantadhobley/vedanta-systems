@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import type { Fixture, FixturePresentationState } from '@/types/found-footy'
+import type { Fixture, FixturePresentationState, FootyEvent } from '@/types/found-footy'
+import { formatEventClock, formatEventSubtitle } from './found-footy-display'
 import {
   formatKickoffCountdown,
   getFixturePresentationState,
@@ -17,6 +18,23 @@ test('counts whole minutes before and after scheduled kickoff without negative z
     assert.equal(formatKickoffCountdown(kickoff, Date.parse(kickoff) + offset), expected)
   }
   assert.equal(formatKickoffCountdown('invalid', Date.parse(kickoff)), '')
+})
+
+test('event subtitles omit unknown clocks, preserve numeric zero and retain name-only actors', () => {
+  const event: FootyEvent = {
+    id: 'unclocked', fixture_id: 1, kind: 'goal', presentation_state: 'confirming',
+    minute: null, extra: null, period: '', team: { id: 1, name: 'Home' },
+    player: { id: null, name: 'Named scorer' }, assist: { id: null, name: 'Named assister' },
+    presentation: { label: 'Goal', team_side: null, score_before: null, score_after: null }, videos: [],
+  }
+  for (const [minute, extra, expected] of [
+    [null, null, ''], [null, 2, ''], [0, null, "0'"], [0, 0, "0'"], [45, 2, "45+2'"],
+  ] as const) {
+    const candidate = { ...event, minute, extra }
+    assert.equal(formatEventClock(candidate), expected)
+    assert.equal(formatEventSubtitle(candidate), `${expected ? `${expected} ` : ''}Goal - <<Named scorer>> (Named assister)`)
+  }
+  assert.equal(formatEventSubtitle({ ...event, player: null, assist: null }), 'Goal - <<Unknown>>')
 })
 
 function fixture(

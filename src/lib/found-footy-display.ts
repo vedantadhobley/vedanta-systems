@@ -14,10 +14,16 @@ export function formatEventTitle(fixture: Fixture, event: FootyEvent): string {
   return `${fixture.home.name} ${home} - ${away} ${fixture.away.name}`
 }
 
+export function formatEventClock(event: Pick<FootyEvent, 'minute' | 'extra'>): string {
+  if (event.minute === null) return ''
+  return event.extra ? `${event.minute}+${event.extra}'` : `${event.minute}'`
+}
+
 export function formatEventSubtitle(event: FootyEvent): string {
-  const time = event.extra ? `${event.minute}+${event.extra}'` : `${event.minute}'`
+  const clock = formatEventClock(event)
+  const time = clock ? `${clock} ` : ''
   const player = event.player?.name || 'Unknown'
   return event.assist?.name
-    ? `${time} ${event.presentation.label} - <<${player}>> (${event.assist.name})`
-    : `${time} ${event.presentation.label} - <<${player}>>`
+    ? `${time}${event.presentation.label} - <<${player}>> (${event.assist.name})`
+    : `${time}${event.presentation.label} - <<${player}>>`
 }

@@ -68,6 +68,30 @@ icons, typography, highlighting, and layout from those fields. It does not
 parse raw event type/detail, reconstruct discovery state, compare team IDs to
 infer a side, count goals to invent historical score, or parse a share ID from
 a media URL. Event presentation state and video presence are independent.
+
+The nullable-event consumer accepts `minute: null`, name-only player/assist
+objects with `id: null`, and explicit producer period. Event, fixture and team
+identity remain required. Preserve a missing actor as null; a name-only actor
+is not unidentified. Unknown clocks omit the clock token in rows, modals and
+sharing cards. A genuine zero remains `0'`. Period is unknown empty string,
+`first_half`, `second_half`, `extra_first`, `extra_second` or `shootout`; do not
+infer it from minute. Only an omitted legacy period normalizes to empty string.
+
+The clean model uses `presentation_state`, not the deprecated `debounce_count`.
+The BFF temporarily forwards that counter unchanged when the numeric producer
+supplies it, preserving already-open old clients. It never invents a counter.
+Removing that wire extra requires an explicit old-client compatibility gate.
+Deploy the scoped BFF first, then the frontend; source implementation alone
+does not change production. Old tabs must load the new bundle before nullable
+producer responses are enabled. New assets alone do not update open tabs.
+No endpoint, NATS subject, provider detection or browser countdown is added.
+
+The [nullable-event browser regression](../tests/found-footy-nullability.mjs)
+covers snapshots, search, targeted enrichment, reconnects, removed retained
+targets and modals with browser-local REST/SSE data. Preserve authoritative
+sibling ordering when merging a retained target; do not sort unknown clocks
+as zero or reconstruct event chronology.
+
 Goal rows always retain both team names and the event-score layout. A null
 `score_after` renders `?` for each score, with scoring-side highlighting only
 when `team_side` is supplied. Non-goal layouts are unchanged. The browser never

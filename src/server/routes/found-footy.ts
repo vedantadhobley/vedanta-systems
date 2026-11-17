@@ -4,6 +4,7 @@ import { loadNatsAuthenticator } from '../nats-auth'
 import type {
   Fixture,
   FootyEvent,
+  EventPeriod,
   SearchFixture,
   SharedEventTarget,
   SharedMediaState,
@@ -66,9 +67,9 @@ interface GoEvent {
   id: string; fixture_id: number; type: string; detail: string
   kind: 'goal' | 'red_card' | 'missed_penalty' | 'other'
   presentation_state: 'unidentified' | 'confirming' | 'searching' | 'complete' | 'removed'
-  minute: number; extra: number | null
-  team: { id: number; name: string }; player: { id: number; name: string } | null
-  assist: { id: number; name: string } | null
+  minute: number | null; extra: number | null; period?: EventPeriod
+  team: { id: number; name: string }; player: { id: number | null; name: string } | null
+  assist: { id: number | null; name: string } | null
   presentation: {
     label: string
     dismissal_type?: 'second_yellow' | 'unspecified' | null
@@ -78,7 +79,7 @@ interface GoEvent {
   }
   videos: GoVideo[]
   phase: 'detected' | 'searching' | 'complete' | 'removed'
-  debounce_count: number
+  debounce_count?: number
 }
 interface GoFixture {
   id: number; state: 'staging' | 'active' | 'completed'; kickoff: string
@@ -197,10 +198,11 @@ export function createFoundFootyRouter(config: FoundFootyConfig): Router {
 
     const targetedFixture: GoFixture = {
       ...fixture,
-      events: [
-        ...(fixture.events || []).filter(candidate => candidate.id !== event.id),
-        event,
-      ].sort((a, b) => a.minute - b.minute || (a.extra || 0) - (b.extra || 0)),
+      // The ordinary resource owns sibling order. A retained historical event
+      // has no authoritative insertion position, especially without a clock.
+      events: (fixture.events || []).some(candidate => candidate.id === event.id)
+        ? fixture.events.map(candidate => candidate.id === event.id ? event : candidate)
+        : [...(fixture.events || []), event],
     }
     return {
       eventId,
@@ -220,11 +222,14 @@ export function createFoundFootyRouter(config: FoundFootyConfig): Router {
       presentation_state: e.presentation_state,
       minute: e.minute,
       extra: e.extra,
+      period: e.period === undefined ? '' : e.period,
       team: e.team,
       player: e.player,
       assist: e.assist,
       presentation: e.presentation,
-      debounce_count: e.debounce_count,
+      // Older open tabs require this wire field. Forward it when supplied,
+      // without making it part of the clean model or deriving any progress.
+      ...(e.debounce_count === undefined ? {} : { debounce_count: e.debounce_count }),
       videos: (e.videos || []).map(video => ({ ...video, url: videoUrl(video.share_id) })),
     }
   }

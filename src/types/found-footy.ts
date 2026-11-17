@@ -6,15 +6,18 @@ export interface ScoreContext {
   away: number
 }
 
-export interface Team {
+export interface TeamReference {
   id: number
   name: string
+}
+
+export interface Team extends TeamReference {
   score: number | null
   winner: boolean | null
 }
 
 export interface Player {
-  id: number
+  id: number | null
   name: string
 }
 
@@ -40,6 +43,7 @@ export interface FixtureStatusProjection {
 
 export type EventKind = 'goal' | 'red_card' | 'missed_penalty' | 'other'
 export type EventPresentationState = 'unidentified' | 'confirming' | 'searching' | 'complete' | 'removed'
+export type EventPeriod = '' | 'first_half' | 'second_half' | 'extra_first' | 'extra_second' | 'shootout'
 export type TeamSide = 'home' | 'away'
 
 export interface EventPresentation {
@@ -67,13 +71,13 @@ export interface FootyEvent {
   fixture_id: number
   kind: EventKind
   presentation_state: EventPresentationState
-  minute: number
+  minute: number | null
   extra: number | null
-  team: Player
+  period: EventPeriod
+  team: TeamReference
   player: Player | null
   assist: Player | null
   presentation: EventPresentation
-  debounce_count: number
   videos: FootyVideo[]
 }
 

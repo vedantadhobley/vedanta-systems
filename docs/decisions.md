@@ -214,3 +214,18 @@ stream messages, not physical-iPhone acceptance. The runner's raw Docker
 hostname was rejected by Vite's host allowlist; using the configured dev
 ingress passed without an application or configuration change. No production
 deployment or upstream push occurred.
+
+## 2026-11-17 — preserve native event precision without weakening identity
+
+Accept nullable event minutes and name-only players/assists without fabricating
+clock values or actor IDs. Preserve explicit period and producer presentation
+state through ordinary reads, search, targeted updates and retained links.
+Team, fixture and event identity remain required; clock/actor enrichment replaces
+the same event UUID. Unknown chronology never borrows the fixture scoreboard.
+
+Remove the clean model's dependency on `debounce_count`, but preserve a supplied
+raw counter on the BFF wire for older clients during rollout. Deploy the scoped
+BFF before the compatible frontend; native nullable responses remain gated on
+frontend deployment and old-client handling. No endpoint, NATS or browser
+lifecycle change is needed. The [live-data contract](./found-footy-live-data.md#fixture-contract)
+owns the behavior; the release index owns actual deployment evidence.

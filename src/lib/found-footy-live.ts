@@ -285,10 +285,13 @@ function isFootyEvent(value: unknown): value is FootyEvent {
   return typeof event.id === 'string' && Number.isSafeInteger(event.fixture_id) &&
     ['goal', 'red_card', 'missed_penalty', 'other'].includes(event.kind || '') &&
     ['unidentified', 'confirming', 'searching', 'complete', 'removed'].includes(event.presentation_state || '') &&
-    typeof event.minute === 'number' && (event.extra === null || typeof event.extra === 'number') &&
-    isPlayer(event.team) && (event.player === null || isPlayer(event.player)) &&
+    (event.minute === null || typeof event.minute === 'number') &&
+    (event.extra === null || typeof event.extra === 'number') &&
+    typeof event.period === 'string' &&
+    ['', 'first_half', 'second_half', 'extra_first', 'extra_second', 'shootout'].includes(event.period) &&
+    isTeamReference(event.team) && (event.player === null || isPlayer(event.player)) &&
     (event.assist === null || isPlayer(event.assist)) && isEventPresentation(event.presentation) &&
-    Number.isSafeInteger(event.debounce_count) && Array.isArray(event.videos) &&
+    Array.isArray(event.videos) &&
     event.videos.every(isVideo)
 }
 
@@ -321,7 +324,7 @@ function isLeague(value: unknown): boolean {
 }
 
 function isSide(value: unknown): boolean {
-  if (!isPlayer(value)) return false
+  if (!isTeamReference(value)) return false
   const side = value as Record<string, unknown>
   return (side.score === null || typeof side.score === 'number') &&
     (side.winner === null || typeof side.winner === 'boolean')
@@ -330,7 +333,13 @@ function isSide(value: unknown): boolean {
 function isPlayer(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false
   const player = value as Record<string, unknown>
-  return typeof player.id === 'number' && typeof player.name === 'string'
+  return (player.id === null || Number.isSafeInteger(player.id)) && typeof player.name === 'string'
+}
+
+function isTeamReference(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false
+  const team = value as Record<string, unknown>
+  return Number.isSafeInteger(team.id) && typeof team.name === 'string'
 }
 
 function isScore(value: unknown): boolean {
