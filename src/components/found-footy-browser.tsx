@@ -20,6 +20,8 @@ import {
 } from '@/lib/found-footy-presentation'
 import { formatFixtureIndicator } from '@/lib/found-footy-live'
 import { formatEventSubtitle, formatEventTitle } from '@/lib/found-footy-display'
+import { RiFullscreenLine, RiFullscreenFill, RiFullscreenExitLine, RiFullscreenExitFill } from '@remixicon/react'
+import { useVideoFullscreen } from '@/lib/use-video-fullscreen'
 
 // Competition group label: "{country} - {name}". League only — NO round: fixtures within one
 // league can span matchweeks on the same day, so round is a per-fixture property, not a group
@@ -1332,6 +1334,10 @@ const MemoizedVideoModal = memo(function VideoModal({
   const [controlsEnabled, setControlsEnabled] = useState(false)
   const [dismissedReplacement, setDismissedReplacement] = useState(false)
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  const showControls = useCallback(() => setControlsEnabled(true), [])
+  const { isFullscreen, isExpanded, canFullscreen, toggleFullscreen } = useVideoFullscreen(
+    videoRef, url, mediaState === 'available', showControls,
+  )
   const mountedAtRef = useRef(performance.now())
   const lastCurrentTimeRef = useRef(0)
   const lastProgressAtRef = useRef(performance.now())
@@ -1597,7 +1603,8 @@ const MemoizedVideoModal = memo(function VideoModal({
 
   return (
     <div 
-      className="footy-video-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/80"
+      className={cn('footy-video-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/80',
+        isExpanded && 'footy-video-overlay-expanded')}
       onClick={onClose}
     >
       <div 
@@ -1655,6 +1662,22 @@ const MemoizedVideoModal = memo(function VideoModal({
               <RiDownload2Fill className="icon-fill w-5 h-5" />
             </button>
           )}
+          {mediaState === 'available' && canFullscreen && (
+            <button
+              onClick={toggleFullscreen}
+              onTouchStart={() => {}}
+              className="footy-video-action nav-btn p-1"
+              aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            >
+              {isFullscreen ? <>
+                <RiFullscreenExitLine className="icon-line w-5 h-5" />
+                <RiFullscreenExitFill className="icon-fill w-5 h-5" />
+              </> : <>
+                <RiFullscreenLine className="icon-line w-5 h-5" />
+                <RiFullscreenFill className="icon-fill w-5 h-5" />
+              </>}
+            </button>
+          )}
           {/* Close button */}
           <button
             onClick={onClose}
@@ -1691,6 +1714,7 @@ const MemoizedVideoModal = memo(function VideoModal({
               preload="auto"
               crossOrigin="anonymous"
               disableRemotePlayback // Hide Chromecast button
+              aria-label={`${title} — ${subtitle}`.replace(/<<|>>/g, '')}
               className="footy-video-media block bg-black"
               onClick={handleShowControls}
               onPointerMove={handlePointerMove}

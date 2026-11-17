@@ -88,8 +88,11 @@ visual redesign. The [live-data contract](./found-footy-live-data.md) and
 - [ ] Review the [viewport-bounded player](./found-footy-media.md#viewport-bounded-player-sourcedev)
   on physical iPhone Safari/Chrome before promotion: real browser bars, notch,
   portrait/landscape, deliberate pause, scrubbing and native fullscreen exit.
-  The source/dev layout shares one height budget and preserves the media node;
-  it does not auto-enter fullscreen or change the shared scroll owner.
+  The source/dev player attempts native fullscreen on playing phone rotation,
+  with full-viewport inline fallback and explicit gesture retry. Verify automatic
+  permission, denied-entry retry and portrait return on-device; simulated browser
+  API tests do not establish iPhone permission behavior. The media node and shared
+  scroll owner remain unchanged.
 - [ ] Add a physical-device playback matrix covering ordinary clip clicks and
   shared links, Safari and Chrome on iPhone, desktop Chrome, slow startup,
   mid-play buffering, long/precision scrubs, deliberate pause, background and

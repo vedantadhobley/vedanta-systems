@@ -186,7 +186,8 @@ not a second release ledger.
 - Overlay entry/dismissal follows the [URL contract above](#delivery-and-entry-paths).
 - Native controls start hidden.
 - A deliberate touch tap reveals controls on mobile. Actual mouse movement
-  reveals them on desktop. Keyboard focus also reveals them.
+  reveals them on desktop. Keyboard focus also reveals them. The source/dev
+  fullscreen request described below also reveals native controls.
 - The custom unmute control remains available until native mute state changes.
 - Once native controls are visible, the browser owns play, pause, and seek.
   Application recovery logic must not mutate playback during that interaction.
@@ -206,12 +207,34 @@ in the DOM and title attributes. Close/share/download and custom unmute have
 44px targets. Once native controls are requested, custom unmute moves above
 their bottom transport strip.
 
-This is CSS layout, not native fullscreen or an orientation state machine.
-Rotation keeps the same video element, source, playback state and route. It
-does not add scroll restoration, force playback, lock orientation or promote
-the unfinished shared shell. Native fullscreen remains browser-owned through
-its controls. Physical-phone verification remains required for real browser
-chrome, safe areas, native scrubbing and fullscreen exit.
+On a touch device, a physical portrait-to-landscape rotation while the video
+is playing requests native video fullscreen. Paused, ended, hidden or unloaded
+video does not trigger it. Desktop viewport resizing is not rotation. The
+[fullscreen hook](../src/lib/use-video-fullscreen.ts) prefers WebKit's native
+video API where available, otherwise the standard Fullscreen API. It reveals
+native controls but does not change playback, mute state, source or route.
+
+The landscape fallback uses the entire browser viewport, without the panel's
+maximum width, gutters or metadata row. Actions overlay the image within safe
+areas. Media remains uncropped and unstretched: square, portrait and even 16:9
+clips can have black bars on a wide phone. Fullscreen does not mean cropping
+the picture to fill every pixel.
+
+Automatic native entry is best-effort. The
+[Fullscreen standard](https://fullscreen.spec.whatwg.org/)
+allows user-generated orientation changes, but browser implementations and
+WebKit's native media gesture restrictions differ. If entry is rejected or
+unsupported, retain the expanded inline view; where a fullscreen API exists,
+the explicit **Enter fullscreen** button allows a user-gesture retry. Do not
+fake play/unmute gestures or repeatedly request entry. Returning to portrait
+restores the normal modal and requests exit only from fullscreen this rotation
+entered, not fullscreen the user entered manually. Exiting native fullscreen
+while still landscape does not immediately reopen it.
+
+Rotation keeps the same video element and page position. It does not lock
+orientation, change the shared scroll owner or promote the unfinished shell.
+Physical-phone verification remains required for browser permission behavior,
+real browser chrome, safe areas, native scrubbing and fullscreen exit.
 
 On the existing dev Found Footy page, `?previewPlayer=1` opens bundled
 `/videos/moon.mp4` with neutral sample text. It needs no functioning development
@@ -228,6 +251,12 @@ text out of the metadata. The bundled sample is square; decoded wide/tall
 media and physical-phone behavior still need acceptance. The capped one-shot
 browser service provides writable `/var/tmp` for WebKit media buffering while
 keeping its root filesystem read-only.
+
+The [rotation regression](../tests/found-footy-rotation.mjs) exercises automatic
+entry, rejection/manual retry, orientation and playback guards, pending entry,
+and cleanup in Chromium and mobile WebKit. Its fullscreen and screen-orientation
+APIs are controlled stubs: these prove application policy, not that an iPhone
+will grant an automatic native-fullscreen request.
 
 ## State model
 

@@ -13,4 +13,6 @@ the [documentation index](../README.md), not in a historical rollout statement.
   retained scroll space, historical targets, and local media overlays.
 - [September 2026](./2026-09.md) — event updates, btop cutover, presentation
   cleanup, route-owned connectivity, and typed share cards.
+- [October 2026](./2026-10.md) — calendar and recovery, player URL state,
+  consumer presentation, shell development and withdrawn Legal Tender integration.
 - [Current log](../decisions.md) — recent decisions; append new decisions here.
