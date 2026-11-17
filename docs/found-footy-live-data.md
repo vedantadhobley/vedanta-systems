@@ -81,9 +81,9 @@ The clean model uses `presentation_state`, not the deprecated `debounce_count`.
 The BFF temporarily forwards that counter unchanged when the numeric producer
 supplies it, preserving already-open old clients. It never invents a counter.
 Removing that wire extra requires an explicit old-client compatibility gate.
-The [scoped BFF release](../deploy/releases/2026-11-17-nullable-bff.md) is deployed;
-the compatible frontend remains pending. Old tabs must load the new bundle
-before nullable producer responses are enabled. New assets alone do not update open tabs.
+The [scoped frontend and BFF release](../deploy/releases/2026-11-17-nullable-frontend.md)
+is deployed. Old tabs must load the new bundle before nullable producer responses
+are enabled. New assets alone do not update open tabs.
 No endpoint, NATS subject, provider detection or browser countdown is added.
 
 The [nullable-event browser regression](../tests/found-footy-nullability.mjs)

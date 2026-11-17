@@ -6,12 +6,13 @@ still running. Verify live state before an operation. Current behavior belongs
 in the [topic documentation](../../docs/README.md); deployment procedure belongs
 in the [infrastructure runbook](../INFRA-NOTES.md).
 
-The latest recorded frontend deployment is
-[dismissal icons, October 27](./2026-10-27-dismissal-icons.md), source `c0a3cc3`.
-The BFF is on [November 17](./2026-11-17-nullable-bff.md), source `0361595`;
-the matching nullable-event frontend remains pending. Development shell changes
-are not part of these releases.
+The latest recorded frontend and BFF deployments both use source `0361595`:
+[November 17 frontend](./2026-11-17-nullable-frontend.md) and its preceding
+[BFF stage](./2026-11-17-nullable-bff.md). Old-client handling and native producer
+enablement remain separate gates. Development shell changes are excluded.
 
+- [November 17 — matching nullable-event frontend](./2026-11-17-nullable-frontend.md) —
+  scoped frontend rollout, public browser acceptance and rollback compatibility.
 - [November 17 — nullable-event BFF](./2026-11-17-nullable-bff.md) —
   BFF-only compatibility rollout; frontend and native producer remain gated.
 - [October 27 — producer-owned dismissal icons](./2026-10-27-dismissal-icons.md) —

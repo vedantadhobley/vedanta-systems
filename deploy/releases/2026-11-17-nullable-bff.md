@@ -2,7 +2,9 @@
 
 ## Release and boundary
 
-**BFF deployed; frontend deployment remains pending.** Source
+**BFF-only stage; the frontend was not deployed by this action.** The subsequent
+[matching frontend release](./2026-11-17-nullable-frontend.md) owns completion of
+the consumer rollout and its stricter rollback compatibility. Source
 `03615950cc1640fe8affdfc6b8312590d9c73f5e` on
 `release/2026-11-17-nullable-events` ports `f6bc61e` and the runtime/test
 compatibility correction from `d7643c9` onto deployed frontend baseline
@@ -80,6 +82,10 @@ Private generated evidence is retained under workspace data at
 `data/vedanta-systems/releases/20261117-nullable-bff.C3EtMI/`.
 
 ## Rollback
+
+This recipe describes the BFF-only stage. After the matching frontend rollout,
+apply its [rollback compatibility rules](./2026-11-17-nullable-frontend.md#rollback-compatibility):
+old BFF `9fec751` cannot safely serve already-loaded `0361595` browsers.
 
 Old BFF: `vedanta-systems-api:pre-nullable-20261117`, image
 `sha256:9dac40232b3596736029695cd058024cc00a9a424c58adc801f63d8934353ad3`,
