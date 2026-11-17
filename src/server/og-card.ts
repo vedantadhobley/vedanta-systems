@@ -1,5 +1,5 @@
 import type { Fixture, FootyEvent, SharedMediaState } from '../types/found-footy'
-import { formatEventTitle } from '../lib/found-footy-display'
+import { formatEventSubtitle, formatEventTitle } from '../lib/found-footy-display'
 
 const origin = 'https://vedanta.systems'
 const imageUrl = `${origin}/og-image.png?v=3`
@@ -34,10 +34,7 @@ function eventTitle(fixture: Fixture, event: FootyEvent): string {
 }
 
 function eventSubtitle(event: FootyEvent): string {
-  const time = event.extra ? `${event.minute}+${event.extra}'` : `${event.minute}'`
-  const player = event.player?.name || 'Unknown'
-  const assist = event.assist?.name ? ` (${event.assist.name})` : ''
-  return `${time} ${event.presentation.label} - ${player}${assist}`
+  return formatEventSubtitle(event).replace(/<<|>>/g, '')
 }
 
 export function renderDefaultCard(path: string): string {

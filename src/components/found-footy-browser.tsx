@@ -58,7 +58,7 @@ function ExtractingIcon({ className }: { className?: string }) {
   return <RiVidiconFill className={cn("animate-pulse", className)} style={{ animationDelay: delay }} />
 }
 
-// Icon for events with unknown player (no debouncing applied)
+// Icon for the producer's unidentified-player presentation state.
 function UnknownPlayerIcon({ className }: { className?: string }) {
   return (
     <RiErrorWarningLine className={className} />
@@ -950,9 +950,23 @@ function FixtureItem({
     )
   }
 
-  // Found Footy supplies deterministic match-clock order. Reverse only a copy
-  // because this surface renders recent events first.
-  const sortedEvents = [...events].reverse()
+  // Preserve the producer's ordinary event order, reversed for recent-first
+  // display. Removed shared targets are retained context, not a position in
+  // that timeline (their clock may be unknown).
+  const sortedEvents = events.filter(event => event.presentation_state !== 'removed').reverse()
+  const historicalEvents = events.filter(event => event.presentation_state === 'removed')
+
+  const renderEvent = (event: FootyEvent) => (
+    <EventItem
+      key={event.id}
+      event={event}
+      fixture={fixture}
+      isExpanded={expandedEvent === event.id}
+      onToggle={() => onToggleEvent(event.id)}
+      onOpenVideo={onOpenVideo}
+      isSearchMatch={searchMatchedEventIds?.includes(event.id)}
+    />
+  )
   
   // Check if any event in this fixture is still scanning
   const hasValidating = sortedEvents.some(e => e.presentation_state === 'confirming')
@@ -1026,23 +1040,22 @@ function FixtureItem({
       {/* Events (goals) - collapsed content with vertical line */}
       {isExpanded && (
         <div className="ml-4 border-l border-corpo-border">
-          {sortedEvents.length === 0 ? (
+          {events.length === 0 ? (
             <div className="pl-4 pr-3 py-3 text-corpo-text/40 font-light" style={{ fontSize: 'var(--text-size-base)' }}>
               No events yet
             </div>
           ) : (
             <div>
-              {sortedEvents.map(event => (
-                <EventItem
-                  key={event.id}
-                  event={event}
-                  fixture={fixture}
-                  isExpanded={expandedEvent === event.id}
-                  onToggle={() => onToggleEvent(event.id)}
-                  onOpenVideo={onOpenVideo}
-                  isSearchMatch={searchMatchedEventIds?.includes(event.id)}
-                />
-              ))}
+              {sortedEvents.map(renderEvent)}
+              {historicalEvents.length > 0 && (
+                <section aria-label="Shared historical events" className="border-t border-corpo-border">
+                  <div className="pl-4 pr-3 py-2 text-sm text-corpo-text/50">
+                    Shared historical event
+                    {historicalEvents.some(event => event.minute === null) && ' — position unknown'}
+                  </div>
+                  {historicalEvents.map(renderEvent)}
+                </section>
+              )}
             </div>
           )}
         </div>
@@ -1143,12 +1156,12 @@ function EventItem({ event, fixture, isExpanded, onToggle, onOpenVideo, isSearch
             )}
             {/* Status indicators - right of title */}
             {!isRemoved && hasUnknownPlayer && (
-              <span className="text-corpo-text/50 flex-shrink-0" title="Unknown player - no debouncing">
+              <span className="text-corpo-text/50 flex-shrink-0" title="Player unidentified">
                 <UnknownPlayerIcon className="w-4 h-4" />
               </span>
             )}
             {isStillScanning && (
-              <span className="text-lavender/70 flex-shrink-0" title={isValidating ? "Validating event..." : "Extracting clips..."}>
+              <span className="text-lavender/70 flex-shrink-0" title={isValidating ? "Confirming event..." : "Extracting clips..."}>
                 {isValidating ? (
                   <ValidatingIcon className="w-4 h-4" />
                 ) : (
@@ -1190,7 +1203,7 @@ function EventItem({ event, fixture, isExpanded, onToggle, onOpenVideo, isSearch
               // State 1a: Validating - event just detected, checking if real
               <div className="flex items-center gap-2 text-lavender/70">
                 <ValidatingIcon className="w-4 h-4" />
-                <span>validating...</span>
+                <span>confirming...</span>
               </div>
             ) : isExtracting && videoCount === 0 ? (
               // State 1b: Extracting - actively fetching clips from Twitter
@@ -1220,7 +1233,7 @@ function EventItem({ event, fixture, isExpanded, onToggle, onOpenVideo, isSearch
                     {isValidating ? (
                       <>
                         <ValidatingIcon className="w-3.5 h-3.5" />
-                        <span>validating...</span>
+                        <span>confirming...</span>
                       </>
                     ) : (
                       <>

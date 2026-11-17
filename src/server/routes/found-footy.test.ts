@@ -5,7 +5,7 @@ import test, { type TestContext } from 'node:test'
 
 import express from 'express'
 import type { Fixture, FootyEvent, SearchFixture } from '../../types/found-footy'
-import { applyFootyLiveEvent, isFootyLiveEvent } from '../../lib/found-footy-live'
+import { applyFootyLiveEvent, isFixturesResponse, isFootyLiveEvent, isSearchResponse, isSharedEventTargetResponse } from '../../lib/found-footy-live'
 import { createFootyDiagnostics, type FootyDiagnostic } from '../../lib/found-footy-diagnostics'
 import { createFixtureUpdateBatcher, createFoundFootyRouter, foundFootyLiveTopic } from './found-footy'
 import { createEventUpdateForwarder, type BridgeMessage } from './found-footy-live-bridge'
@@ -40,6 +40,7 @@ function goEvent(
     presentation_state: presentationState,
     minute: 62,
     extra: null,
+    period: 'second_half' as const,
     team: { id: fixtureId * 2, name: 'Home' },
     player: { id: 10, name: 'Scorer' },
     assist: null,
@@ -122,7 +123,77 @@ test('fixtures endpoint mirrors the public presentation contract and removes leg
   assert.equal('round' in fixture.league, false)
   assert.equal('type' in event, false)
   assert.equal('phase' in event, false)
+  assert.equal('debounce_count' in event, false)
   assert.equal('_event_id' in event, false)
+})
+
+test('all resource reads preserve nullable clocks, name-only actors, periods and counter-independent presentation', async t => {
+  const { period: _period, debounce_count: _counter, ...legacy } = goEvent()
+  const native = { ...legacy, minute: null, period: '',
+    player: { id: null, name: 'Named scorer' }, assist: { id: null, name: 'Named assister' },
+    presentation: { ...legacy.presentation, score_before: null, score_after: null } }
+  const variants = [
+    legacy,
+    ...(['confirming', 'searching', 'complete'] as const).map(presentation_state => ({
+      ...native, presentation_state, videos: [],
+    })),
+    ...(['', 'first_half', 'second_half', 'extra_first', 'extra_second', 'shootout'] as const).map(period => ({
+      ...native, period,
+    })),
+    { ...native, minute: 0, extra: 0, player: null, assist: null, debounce_count: 0 },
+  ]
+  let sourceEvent = variants[0]
+  const base = await startPortal(t, (request, response) => {
+    const source = { ...goFixture(), events: [sourceEvent], search_match: {
+      competition: false, home_team: false, away_team: false,
+      events: [{ event_id: legacy.id, player: true, assist: true }],
+    } }
+    response.setHeader('Content-Type', 'application/json')
+    response.end(JSON.stringify(request.url === `/api/v1/events?ids=${legacy.id}` ? [sourceEvent] : [source]))
+  })
+  for (const variant of variants) {
+    sourceEvent = variant
+    for (const path of ['/fixtures', '/fixtures?ids=1', '/search?q=named', `/event/${legacy.id}`]) {
+      const response = await fetch(`${base}${path}`)
+      assert.equal(response.status, 200)
+      const body = await response.json() as { fixtures?: Fixture[]; fixture?: Fixture }
+      const received = (body.fixture || body.fixtures![0]).events[0]
+      assert.deepEqual(received, {
+        id: variant.id, fixture_id: variant.fixture_id, kind: variant.kind,
+        presentation_state: variant.presentation_state, minute: variant.minute, extra: variant.extra,
+        period: 'period' in variant ? variant.period : '',
+        team: variant.team, player: variant.player, assist: variant.assist, presentation: variant.presentation,
+        videos: variant.videos.map(video => ({ ...video, url: `/api/found-footy/video/${video.share_id}` })),
+      })
+      assert.equal('debounce_count' in received, false)
+      assert.equal(path.startsWith('/event/') ? isSharedEventTargetResponse(body)
+        : path.startsWith('/search') ? isSearchResponse(body) : isFixturesResponse(body), true)
+    }
+  }
+})
+
+test('ingress normalizes only omitted period and never coerces malformed nullable fields', async t => {
+  const variants = [
+    { ...goEvent(), period: null }, { ...goEvent(), period: 0 }, { ...goEvent(), period: 'third_half' },
+    { ...goEvent(), minute: '62' }, { ...goEvent(), minute: false },
+    { ...goEvent(), player: { id: '10', name: 'Scorer' } },
+    { ...goEvent(), team: { id: null, name: 'Home' } },
+  ]
+  let sourceEvent = variants[0]
+  const base = await startPortal(t, (_request, response) => {
+    response.setHeader('Content-Type', 'application/json')
+    response.end(JSON.stringify([{ ...goFixture(), events: [sourceEvent] }]))
+  })
+  for (const variant of variants) {
+    sourceEvent = variant
+    const body = await (await fetch(`${base}/fixtures`)).json() as { fixtures: Fixture[] }
+    const received = body.fixtures[0].events[0]
+    assert.equal(received.minute, variant.minute)
+    assert.equal(received.period, variant.period)
+    assert.deepEqual(received.player, variant.player)
+    assert.deepEqual(received.team, variant.team)
+    assert.equal(isFixturesResponse(body), false)
+  }
 })
 
 test('fixtures endpoint preserves provisional and unknown event scores independently of the scoreboard', async t => {
@@ -240,14 +311,14 @@ test('routes only the current Found Footy subjects', () => {
   assert.equal(foundFootyLiveTopic('found-footy.prod.fixture.clock'), null)
 })
 
-test('event forwarding preserves both IDs and zero-clip completion', async () => {
+test('event forwarding preserves both IDs, nullable actors/clock and zero-clip completion without a counter', async () => {
   const source = goEvent(undefined, 1, 'complete')
   source.videos = []
   const event: FootyEvent = {
     id: source.id, fixture_id: source.fixture_id, kind: source.kind,
-    presentation_state: source.presentation_state, minute: source.minute, extra: source.extra,
-    team: source.team, player: source.player, assist: source.assist,
-    presentation: source.presentation, videos: source.videos, debounce_count: source.debounce_count,
+    presentation_state: source.presentation_state, minute: null, extra: null, period: '',
+    team: source.team, player: { id: null, name: 'Named scorer' }, assist: { id: null, name: 'Named assister' },
+    presentation: source.presentation, videos: source.videos,
   }
   const sent: BridgeMessage[] = []
   const forward = createEventUpdateForwarder({
@@ -258,6 +329,7 @@ test('event forwarding preserves both IDs and zero-clip completion', async () =>
   await forward({ event_id: event.id, fixture_id: 1 })
   assert.deepEqual(sent, [{ type: 'event_update', event_id: event.id, fixture_id: 1, event }])
   assert.equal(isFootyLiveEvent(sent[0]), true)
+  assert.equal('debounce_count' in event, false)
 })
 
 for (const outcome of ['empty', 'failed'] as const) {
@@ -436,6 +508,8 @@ test('retained event route preserves historical context and probes media without
   const shareId = 's_5b7b39d48133'
   const removed = {
     ...goEvent(eventId, 6, 'removed'),
+    minute: null, period: '', player: { id: null, name: 'Retained scorer' },
+    assist: { id: null, name: 'Retained assister' },
     presentation: {
       ...goEvent(eventId, 6, 'removed').presentation,
       score_before: null,
@@ -458,9 +532,35 @@ test('retained event route preserves historical context and probes media without
   assert.equal(body.fixture.id, 6)
   assert.equal(body.fixture.events[0].id, eventId)
   assert.equal(body.fixture.events[0].presentation_state, 'removed')
+  assert.equal(body.fixture.events[0].minute, null)
+  assert.equal(body.fixture.events[0].period, '')
+  assert.deepEqual(body.fixture.events[0].player, removed.player)
+  assert.deepEqual(body.fixture.events[0].assist, removed.assist)
   assert.equal(body.fixture.events[0].presentation.score_after, null)
   assert.equal(body.media.state, 'available')
   assert.equal(garageRequests, 0)
+})
+
+test('retained targets replace in place or append without sorting authoritative siblings by nullable clocks', async t => {
+  const eventId = goEvent().id
+  const unknown = { ...goEvent(eventId), minute: null, period: '' }
+  const first = { ...goEvent('3b414e73-58ef-4e97-9733-41f546bda044'), minute: 90 }
+  const last = { ...goEvent('fbdc37b6-6b0f-45a9-9469-11027f55831a'), minute: 0 }
+  let existing = true
+  const base = await startPortal(t, (request, response) => {
+    response.setHeader('Content-Type', 'application/json')
+    response.end(JSON.stringify(request.url === `/api/v1/events?ids=${eventId}` ? [unknown]
+      : [{ ...goFixture(), events: existing ? [first, goEvent(), last] : [first, last] }]))
+  })
+  for (const present of [true, false]) {
+    existing = present
+    const body = await (await fetch(`${base}/event/${eventId}`)).json() as { fixture: Fixture }
+    assert.deepEqual(body.fixture.events.map(event => event.id), present
+      ? [first.id, eventId, last.id] : [first.id, last.id, eventId])
+    const target = body.fixture.events.find(event => event.id === eventId)!
+    assert.equal(target.minute, null)
+    assert.equal(target.period, '')
+  }
 })
 
 test('crawler card and GUI target share retained lookup; available media advertises a player', async t => {
@@ -538,6 +638,21 @@ test('sharing cards use the same goal layout for provisional, unknown, and resto
   assert.ok(renderEventCard(source, card, null, null).includes(
     'property="og:title" content="Scorer (Home) — Red Card"',
   ))
+})
+
+test('sharing metadata omits unknown clocks without losing named actors or fabricating final scores', () => {
+  const fixture = portalFixture()
+  fixture.home.score = 4
+  fixture.away.score = 3
+  const event: FootyEvent = { ...goEvent(), minute: null, period: '',
+    player: { id: null, name: 'Named scorer' }, assist: { id: null, name: 'Named assister' },
+    presentation: { ...goEvent().presentation, score_before: null, score_after: null } }
+  const unknown = renderEventCard(fixture, event, null, null)
+  assert.match(unknown, /og:description" content="Penalty Goal - Named scorer \(Named assister\) \| La Liga"/)
+  assert.match(unknown, /Named scorer \(pen\.\) — Home \(\?\) - \? Away/)
+  assert.doesNotMatch(unknown, /null|undefined|0&#039;|Home \(4\) - 3 Away/)
+  const zero = renderEventCard(fixture, { ...event, minute: 0, extra: 0 }, null, null)
+  assert.match(zero, /og:description" content="0&#039; Penalty Goal - Named scorer/)
 })
 
 test('crawler cards are generic for unknown targets, but upstream failure remains retryable', async t => {

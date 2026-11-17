@@ -35,6 +35,7 @@ function event(id = 'a4dbb584-bda7-4495-8eea-0736d252bcf0', fixtureId = 1,
     presentation_state: state,
     minute: 10,
     extra: null,
+    period: 'first_half',
     team: { id: 2, name: 'Home' },
     player: { id: 10, name: 'Scorer' },
     assist: null,
@@ -42,7 +43,6 @@ function event(id = 'a4dbb584-bda7-4495-8eea-0736d252bcf0', fixtureId = 1,
       label: 'Goal', team_side: 'home',
       score_before: { home: 0, away: 0 }, score_after: { home: 1, away: 0 },
     },
-    debounce_count: 3,
     videos: [],
   }
 }
@@ -85,6 +85,78 @@ test('accepts the direct public shape and rejects the legacy adapter shape', () 
   assert.equal(isFixturesResponse({ fixtures: [current] }), true)
   assert.equal(isFixturesResponse({ fixtures: [{ _id: 1, fixture: { date: current.kickoff } }] }), false)
   assert.equal(isFixturesResponse({ fixtures: [{ ...current, league: { ...current.league, priority: undefined } }] }), false)
+})
+
+test('nullable clocks and name-only actors survive every clean read shape without a diagnostic counter', () => {
+  for (const state of ['confirming', 'searching', 'complete'] as const) {
+    for (const period of ['', 'first_half', 'second_half', 'extra_first', 'extra_second', 'shootout'] as const) {
+      const native: FootyEvent = {
+        ...event(), presentation_state: state, minute: null, period,
+        player: { id: null, name: 'Named scorer' }, assist: { id: null, name: 'Named assister' },
+      }
+      const current = { ...fixture(1, 'playing'), events: [native] }
+      assert.equal('debounce_count' in native, false)
+      assert.equal(isFixturesResponse({ fixtures: [current] }), true)
+      assert.equal(isSearchResponse({ fixtures: [{ ...current, search_match: {
+        competition: false, home_team: false, away_team: false,
+        events: [{ event_id: native.id, player: true, assist: true }],
+      } }], query: 'named', totalFixtures: 1 }), true)
+      assert.equal(isSharedEventTargetResponse({
+        eventId: native.id, found: true, date: '2026-08-30', kickoff: current.kickoff,
+        fixture: current, media: null,
+      }), true)
+      for (const update of [
+        { type: 'fixture_update', fixture_ids: [1], fixtures: [current] },
+        { type: 'event_update', fixture_id: 1, event_id: native.id, event: native },
+      ]) assert.equal(isFootyLiveEvent(update), true)
+    }
+  }
+  const unidentified = { ...event(), minute: null, player: null, assist: null, presentation_state: 'unidentified' }
+  assert.equal(isFixturesResponse({ fixtures: [{ ...fixture(1, 'playing'), events: [unidentified] }] }), true)
+})
+
+test('nullable actors do not weaken team IDs or permit malformed scalar values or missing clean periods', () => {
+  const current = { ...fixture(1, 'playing'), events: [event()] }
+  const malformed = [
+    { minute: '10' }, { minute: false }, { minute: undefined },
+    { extra: '2' }, { extra: undefined },
+    { period: undefined }, { period: null }, { period: 0 }, { period: 'third_half' },
+    { player: { id: '10', name: 'Scorer' } }, { player: { name: 'Scorer' } },
+    { assist: { id: false, name: 'Assister' } }, { assist: { id: null, name: 10 } },
+    { team: { id: null, name: 'Home' } }, { team: { name: 'Home' } },
+    { team: { id: '2', name: 'Home' } }, { fixture_id: null }, { fixture_id: '1' }, { id: null },
+  ]
+  for (const fields of malformed) {
+    const candidate = { ...event(), ...fields }
+    assert.equal(isFixturesResponse({ fixtures: [{ ...current, events: [candidate] }] }), false, JSON.stringify(fields))
+    assert.equal(isFootyLiveEvent({
+      type: 'event_update', fixture_id: 1, event_id: event().id, event: candidate,
+    }), false, JSON.stringify(fields))
+  }
+  assert.equal(isFixturesResponse({ fixtures: [{ ...current, home: { ...current.home, id: null } }] }), false)
+  assert.equal(isFixturesResponse({ fixtures: [{ ...current, away: { ...current.away, id: null } }] }), false)
+})
+
+test('clock and actor enrichment replaces one UUID without reordering rows or creating membership', async () => {
+  const native: FootyEvent = { ...event(), minute: null, period: '',
+    player: { id: null, name: 'Named scorer' }, assist: { id: null, name: 'Named assister' } }
+  const source = { ...fixture(1, 'playing'), events: [event('sibling'), native] }
+  const journal = createFootyLiveJournal()
+  const cursor = journal.revision()
+  const enriched: FootyEvent = { ...native, minute: 62, period: 'second_half',
+    player: { id: 10, name: 'Named scorer' }, assist: { id: 11, name: 'Named assister' } }
+  const update = { type: 'event_update' as const, fixture_id: 1, event_id: native.id, event: enriched }
+  assert.equal(isFootyLiveEvent(update), true)
+  journal.record(update)
+  const recovered = await recoverFootyParent(1, async () => ({ fixtures: [source] }), journal, cursor)
+  assert.deepEqual(recovered?.events, [source.events[0], enriched])
+  assert.equal(source.events[1].minute, null)
+  assert.deepEqual(applyFootyLiveEvent([source], update)[0].events, recovered?.events)
+  assert.deepEqual(applyFootyLiveEvent([{ ...source, events: [] }], update)[0].events, [])
+
+  const nativeRecovery = await recoverFootyParent(1, async () => ({ fixtures: [source] }), createFootyLiveJournal())
+  assert.deepEqual(nativeRecovery?.events[1], native)
+  assert.equal(nativeRecovery?.events[1].player?.id, null)
 })
 
 test('patches clocks and period labels inline without changing order', () => {
@@ -360,13 +432,16 @@ test('search validation requires direct producer provenance', () => {
 test('retained targets merge direct event presentation without mutating the snapshot', () => {
   const current = fixture(1, 'finished', 'FT')
   const targetFixture = fixture(1, 'finished', 'FT')
-  targetFixture.events = [{ ...event(), presentation_state: 'removed' }]
+  targetFixture.events = [{ ...event(), presentation_state: 'removed', minute: null, period: '',
+    player: { id: null, name: 'Retained scorer' }, assist: { id: null, name: 'Retained assister' } }]
   const target = {
     eventId: event().id, found: true as const, date: '2026-08-30', kickoff: targetFixture.kickoff,
     fixture: targetFixture, media: { share_id: 's_5b7b39d48133', state: 'removed' as const },
   }
   const merged = mergeSharedTargetFixture([current], target)
   assert.equal(merged[0].events[0].presentation_state, 'removed')
+  assert.equal(merged[0].events[0].minute, null)
+  assert.deepEqual(merged[0].events[0].player, { id: null, name: 'Retained scorer' })
   assert.equal(current.events.length, 0)
   assert.equal(isSharedEventTargetResponse(target), true)
 })
