@@ -389,7 +389,21 @@ export function FoundFootyBrowser({
   // of the same event; no live replacement detection or backend change is implied.
   const previewUpdatedClip = import.meta.env.DEV &&
     new URLSearchParams(window.location.search).get('previewClipUpdate') === '1'
+  // Bundled media keeps layout review usable when the dev API or old shared
+  // clips are unavailable. This is not fixture data and never ships as a route.
+  const previewPlayer = import.meta.env.DEV &&
+    new URLSearchParams(window.location.search).get('previewPlayer') === '1'
   useEffect(() => {
+    if (previewPlayer) {
+      setVideoModal({
+        url: '/videos/moon.mp4',
+        shareId: '',
+        eventId: '',
+        title: 'Player layout preview',
+        subtitle: 'Bundled sample video — rotate your phone to compare layouts',
+      })
+      return
+    }
     if (!previewUpdatedClip) return
     setVideoModal({
       url: 'https://vedanta.systems/api/found-footy/video/s_485b6fbff747',
@@ -402,7 +416,7 @@ export function FoundFootyBrowser({
         shareId: 's_38e9f9e0d9ab',
       },
     })
-  }, [previewUpdatedClip])
+  }, [previewUpdatedClip, previewPlayer])
   
   // Geometry belongs to DynamicRegion; never show another date's fixtures to
   // preserve height while the selected date changes.
@@ -764,7 +778,7 @@ export function FoundFootyBrowser({
           mediaState={videoModal.mediaState || 'available'}
           replacementKey={videoModal.availableReplacement?.shareId}
           onWatchReplacement={watchUpdatedClip}
-          previewOnly={previewUpdatedClip}
+          previewOnly={previewUpdatedClip || previewPlayer}
           onClose={closeVideoModal} 
         />
       )}
@@ -1583,27 +1597,29 @@ const MemoizedVideoModal = memo(function VideoModal({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80"
+      className="footy-video-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/80"
       onClick={onClose}
     >
       <div 
-        className={cn('relative w-full max-w-4xl mx-4', previewOnly && 'bg-black')}
+        className={cn('footy-video-panel relative w-full max-w-4xl', previewOnly && 'bg-black')}
         onClick={e => e.stopPropagation()}
       >
         {/* Title/subtitle and buttons row */}
-        <div className="flex items-end justify-between gap-4 mb-2">
+        <div className="footy-video-header flex items-end justify-between gap-4">
           {/* Title and subtitle - left side */}
-          <div className="font-mono min-w-0">
+          <div className="footy-video-metadata font-mono min-w-0">
             {/* Title: score at moment */}
             <div 
-              className="text-corpo-text"
+              className="footy-video-title text-corpo-text"
               style={{ fontSize: 'var(--text-size-base)' }}
+              title={title.replace(/<<|>>/g, '')}
             >
               <HighlightedText text={title} />
             </div>
             {/* Subtitle: goal details */}
             <div 
-              className="text-corpo-text/50 text-sm font-light"
+              className="footy-video-subtitle text-corpo-text/50 text-sm font-light"
+              title={subtitle.replace(/<<|>>/g, '')}
             >
               <HighlightedText text={subtitle} />
             </div>
@@ -1615,7 +1631,7 @@ const MemoizedVideoModal = memo(function VideoModal({
           {!previewOnly && <button
             onClick={handleShare}
             onTouchStart={() => {}} // Required for iOS :active to work
-            className={copied ? "p-1 text-lavender" : "nav-btn p-1"}
+            className={copied ? "footy-video-action p-1 text-lavender" : "footy-video-action nav-btn p-1"}
             aria-label="Copy share link"
           >
             {copied ? (
@@ -1632,7 +1648,7 @@ const MemoizedVideoModal = memo(function VideoModal({
             <button
               onClick={handleDownload}
               onTouchStart={() => {}} // Required for iOS :active to work
-              className="nav-btn p-1"
+              className="footy-video-action nav-btn p-1"
               aria-label="Download video"
             >
               <RiDownload2Line className="icon-line w-5 h-5" />
@@ -1643,7 +1659,7 @@ const MemoizedVideoModal = memo(function VideoModal({
           <button
             onClick={onClose}
             onTouchStart={() => {}} // Required for iOS :active to work
-            className="nav-btn p-1"
+            className="footy-video-action nav-btn p-1"
             aria-label="Close video"
           >
             <RiCloseLine className="icon-line w-6 h-6" />
@@ -1655,14 +1671,14 @@ const MemoizedVideoModal = memo(function VideoModal({
         {/* Terminal share states are authoritative and never mount a retrying player. */}
         {mediaState !== 'available' ? (
           <div
-            className="flex min-h-48 items-center justify-center border border-corpo-border bg-black px-4 text-center font-mono text-corpo-text/60"
+            className="footy-video-stage footy-video-unavailable flex items-center justify-center border border-corpo-border bg-black px-4 text-center font-mono text-corpo-text/60"
             role="status"
           >
             {mediaState === 'removed' ? 'video no longer available' : 'video not found'}
           </div>
         ) : (
           /* Video player with unmute overlay - outer div has black bg to mask any flicker */
-          <div className="relative bg-black overflow-hidden">
+          <div className="footy-video-stage relative border border-corpo-border bg-black overflow-hidden">
             <video
               key={url} // Stable key prevents re-mounting on state changes
               ref={bindVideoRef}
@@ -1675,8 +1691,7 @@ const MemoizedVideoModal = memo(function VideoModal({
               preload="auto"
               crossOrigin="anonymous"
               disableRemotePlayback // Hide Chromecast button
-              className="w-full border border-corpo-border block"
-              style={{ maxHeight: '80vh', backgroundColor: '#000' }}
+              className="footy-video-media block bg-black"
               onClick={handleShowControls}
               onPointerMove={handlePointerMove}
               onFocus={() => setControlsEnabled(true)}
@@ -1774,7 +1789,7 @@ const MemoizedVideoModal = memo(function VideoModal({
               <button
                 onClick={handleUnmute}
                 onTouchStart={() => {}} // Required for iOS :active to work
-                className="absolute bottom-2 left-2 z-20 p-1.5 rounded bg-black/70 text-corpo-text/70 hover:text-corpo-text active:text-lavender transition-none"
+                className={cn('footy-video-unmute absolute bottom-2 left-2 z-20 rounded bg-black/70 text-corpo-text/70 hover:text-corpo-text active:text-lavender transition-none', controlsEnabled && 'footy-video-unmute-with-controls')}
                 aria-label="Unmute video"
               >
                 <RiVolumeMuteLine className="w-4 h-4" />

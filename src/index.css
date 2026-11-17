@@ -69,6 +69,87 @@
   overflow: hidden;
 }
 
+/* One viewport budget contains both clip metadata and the media surface. Grid
+   lets the media shrink without changing its DOM identity during rotation. */
+.footy-video-overlay {
+  --footy-video-gutter: 1rem;
+  /* Bottom navigation currently owns z-index 9999. */
+  z-index: 10000;
+  box-sizing: border-box;
+  height: 100vh;
+  height: 100dvh;
+  padding-top: calc(var(--footy-video-gutter) + var(--shell-safe-top, env(safe-area-inset-top, 0px)));
+  padding-right: calc(var(--footy-video-gutter) + var(--shell-safe-right, env(safe-area-inset-right, 0px)));
+  padding-bottom: calc(var(--footy-video-gutter) + var(--shell-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  padding-left: calc(var(--footy-video-gutter) + var(--shell-safe-left, env(safe-area-inset-left, 0px)));
+}
+
+.footy-video-panel {
+  background: #000;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.5rem;
+  min-width: 0;
+  max-height: 100%;
+}
+
+.footy-video-title,
+.footy-video-subtitle {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+
+.footy-video-action,
+.footy-video-unmute {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+}
+
+.footy-video-stage {
+  min-width: 0;
+  min-height: 0;
+}
+
+.footy-video-media {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.footy-video-unavailable {
+  height: 12rem;
+  max-height: 100%;
+}
+
+/* Leave the native transport strip unobstructed once it is requested. */
+.footy-video-unmute-with-controls {
+  top: 0.5rem;
+  bottom: auto;
+}
+
+@media (max-height: 480px) {
+  .footy-video-overlay {
+    --footy-video-gutter: 0.5rem;
+  }
+
+  .footy-video-header {
+    gap: 0.5rem;
+  }
+
+  .footy-video-title,
+  .footy-video-subtitle {
+    -webkit-line-clamp: 1;
+  }
+}
+
 @layer base {
   .content-scroll {
     min-height: 100vh;

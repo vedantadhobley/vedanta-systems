@@ -15,10 +15,11 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    tmpfs: ["/tmp:size=256m,mode=1777"]
+    # WebKit media buffering requires /var/tmp even when TMPDIR is overridden.
+    tmpfs: ["/tmp:size=256m,mode=1777", "/var/tmp:size=128m,mode=1777"]
     environment:
       NODE_OPTIONS: --max-old-space-size=384
-      FOOTY_BROWSER_URL: http://vedanta-systems-dev:3000/workspace/found-footy
+      FOOTY_BROWSER_URL: http://vedanta-systems-dev.${BASE_DOMAIN:-luv}/workspace/found-footy
     volumes:
       - .:/app:ro
     networks: [proxy]
