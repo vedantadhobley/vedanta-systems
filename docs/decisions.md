@@ -482,3 +482,17 @@ optional type declaration and regressions, not a new adapter or message route.
 The [live-data contract](./found-footy-live-data.md#fixture-contract) owns the
 behavior. Release the scoped frontend on the existing production baseline;
 unfinished development shell work is not part of this change.
+
+## 2026-11-17 — preserve missing precision and bound the player viewport
+
+Accept nullable event minutes and named actors without numeric IDs, retaining
+strict team/fixture identity. Preserve producer period/state, omit unknown clock
+text, and remove the unused confirmation counter from the consumer. Replace
+retained targets in place without sorting; removed targets get a separate
+historical section rather than an invented timeline position. The
+[live-data contract](./found-footy-live-data.md#fixture-contract) owns the details.
+
+Give the player one CSS viewport budget for metadata and uncropped media;
+rotation changes geometry, not playback or navigation. Native fullscreen stays
+browser-owned. The [media contract](./found-footy-media.md#viewport-bounded-player-sourcedev)
+owns layout and acceptance. Both changes are source/dev only pending rollout.

@@ -68,6 +68,27 @@ icons, typography, highlighting, and layout from those fields. It does not
 parse raw event type/detail, reconstruct discovery state, compare team IDs to
 infer a side, count goals to invent historical score, or parse a share ID from
 a media URL. Event presentation state and video presence are independent.
+The following nullable-event handling is implemented in source/dev; coordinated
+consumer deployment remains pending. An event's `minute` may be null. Player
+and assist objects may have a null ID
+while retaining a known name; a missing actor is still a null object. Event,
+fixture and team identity remain required. Actor IDs and clock precision never
+determine discovery state or row identity. Updates replace the same event UUID
+when the backend later supplies a minute or actor ID.
+
+`period` preserves the producer's `first_half`, `second_half`, `extra_first`,
+`extra_second`, `shootout` or unknown empty string. The BFF normalizes only an
+omitted legacy period to the empty string. It never derives period from minute.
+Unknown event minutes omit the clock token from browser and sharing-card text;
+a genuine zero remains `0'`. The clean model ignores the producer's deprecated
+`debounce_count`; confirmation is a state, not a poll fraction or countdown.
+Deploy both BFF and frontend consumer changes before nullable producer responses
+reach users. This remains compatible with the old numeric producer and requires
+no NATS or endpoint change.
+The [nullable-event browser regression](../tests/found-footy-nullability.mjs)
+checks snapshots, search provenance, inline enrichment, reconnects and removed
+shared targets against the normal dev route with browser-local transport data.
+
 Goal rows always retain both team names and the event-score layout. A null
 `score_after` renders `?` for each score, with scoring-side highlighting only
 when `team_side` is supplied. Non-goal layouts are unchanged. The browser never

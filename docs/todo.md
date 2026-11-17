@@ -39,6 +39,13 @@ Correctness work and outstanding validation are independent of the paused
 visual redesign. The [live-data contract](./found-footy-live-data.md) and
 [media contract](./found-footy-media.md) own current behavior.
 
+- [ ] Deploy the backward-compatible native-event nullability consumer (BFF
+  and frontend) before nullable producer responses reach users. Implementation
+  and automated source/dev checks are complete; the
+  [event contract](./found-footy-live-data.md#fixture-contract) owns null clocks,
+  name-only actors, periods and confirmation. Keep source enablement under the
+  Found Footy owner's separate rollout gate. Do not deploy the exploration
+  branch's unfinished shell work with this compatibility release.
 - [ ] Deploy the validated search request-ownership correction.
   The [search contract](./found-footy-live-data.md#search-request-ownership)
   owns cancellation and stale-response handling; this is separate from the
@@ -74,9 +81,11 @@ visual redesign. The [live-data contract](./found-footy-live-data.md) and
   every `event.update` as replacement; preserve the opened playback and
   share-link contract. The visual preview is documented in
   [the media playback guide](./found-footy-media.md#updated-clip-visual-preview-dev-only).
-- [ ] Define phone-rotation/fullscreen behavior for the Found Footy player,
-  then verify Safari and Chrome on a physical iPhone before adding it to the
-  shared media/dialog primitive. Do not infer input from viewport size.
+- [ ] Review the [viewport-bounded player](./found-footy-media.md#viewport-bounded-player-sourcedev)
+  on physical iPhone Safari/Chrome before promotion: real browser bars, notch,
+  portrait/landscape, deliberate pause, scrubbing and native fullscreen exit.
+  The source/dev layout shares one height budget and preserves the media node;
+  it does not auto-enter fullscreen or change the shared scroll owner.
 - [ ] Add a physical-device playback matrix covering ordinary clip clicks and
   shared links, Safari and Chrome on iPhone, desktop Chrome, slow startup,
   mid-play buffering, long/precision scrubs, deliberate pause, background and

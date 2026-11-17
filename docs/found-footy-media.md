@@ -102,6 +102,14 @@ The target response also distinguishes unavailable media from a retryable
 media failure. It keeps fixture/event context open and displays **video no
 longer available** without mounting a player retry loop.
 
+In the source/dev nullable-event consumer, retained-target lookup replaces a
+present event in place and preserves the
+producer's sibling order. An absent retained event is included without sorting
+by its potentially unknown clock. Removed events render in a separate
+**Shared historical event** section, with **position unknown** when the minute
+is absent; they do not become the newest item in the ordinary timeline.
+Ordinary events with unknown minutes retain their producer-supplied positions.
+
 Entry through `v=<event-id>` owns that targeted projection:
 
 - while the entry URL contains `v`, reload resolves the retained event;
@@ -186,6 +194,40 @@ not a second release ledger.
 - A confirmed media error may expose **Retry video**.
 - Loading and buffering never expose either action and never trigger an
   automatic pause/play reset.
+
+## Viewport-bounded player (source/dev)
+
+The modal has one dynamic-viewport height budget for metadata, actions and the
+media region. It consumes the shell's safe-area tokens at its boundary, with
+environment-variable fallbacks for the existing production shell. The video
+fits the remaining region without cropping or stretching. Metadata is limited
+to two lines per field, or one line in short viewports; complete text remains
+in the DOM and title attributes. Close/share/download and custom unmute have
+44px targets. Once native controls are requested, custom unmute moves above
+their bottom transport strip.
+
+This is CSS layout, not native fullscreen or an orientation state machine.
+Rotation keeps the same video element, source, playback state and route. It
+does not add scroll restoration, force playback, lock orientation or promote
+the unfinished shared shell. Native fullscreen remains browser-owned through
+its controls. Physical-phone verification remains required for real browser
+chrome, safe areas, native scrubbing and fullscreen exit.
+
+On the existing dev Found Footy page, `?previewPlayer=1` opens bundled
+`/videos/moon.mp4` with neutral sample text. It needs no functioning development
+Found Footy API or unexpired share. Share/download are suppressed and the flag
+is dev-only; it is a layout preview, not match data or a separate UI service.
+
+The [player regression](../tests/found-footy-landscape.mjs) runs on the normal
+dev route in Chromium and mobile WebKit. It checks short/long captions, local
+and shared entry, 390×844 through 812×280 viewports, simulated safe insets,
+44px actions, actual unmute/control reveal, playing and paused rotation, media
+node/source identity, dismissal scroll and terminal unavailable states. The
+overlay sits above bottom navigation and its opaque black panel keeps page
+text out of the metadata. The bundled sample is square; decoded wide/tall
+media and physical-phone behavior still need acceptance. The capped one-shot
+browser service provides writable `/var/tmp` for WebKit media buffering while
+keeping its root filesystem read-only.
 
 ## State model
 
