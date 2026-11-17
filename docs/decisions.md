@@ -487,7 +487,8 @@ unfinished development shell work is not part of this change.
 
 Accept nullable event minutes and named actors without numeric IDs, retaining
 strict team/fixture identity. Preserve producer period/state, omit unknown clock
-text, and remove the unused confirmation counter from the consumer. Replace
+text, and ignore confirmation counters in the clean model; retain the producer's
+counter only as a wire extra for old tabs during consumer rollout. Replace
 retained targets in place without sorting; removed targets get a separate
 historical section rather than an invented timeline position. The
 [live-data contract](./found-footy-live-data.md#fixture-contract) owns the details.

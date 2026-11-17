@@ -82,12 +82,19 @@ omitted legacy period to the empty string. It never derives period from minute.
 Unknown event minutes omit the clock token from browser and sharing-card text;
 a genuine zero remains `0'`. The clean model ignores the producer's deprecated
 `debounce_count`; confirmation is a state, not a poll fraction or countdown.
-Deploy both BFF and frontend consumer changes before nullable producer responses
-reach users. This remains compatible with the old numeric producer and requires
-no NATS or endpoint change.
+The BFF temporarily forwards the deprecated counter unchanged when the producer
+supplies it, as a wire-only extra for already-open old clients. It never invents
+a counter, and the clean model/validators do not require or interpret it.
+Deploy BFF first (which supplies period while retaining the old wire field),
+then frontend, before nullable producer responses reach users. Old tabs must
+load the new frontend before the nullable producer cutover. Removing the wire
+extra requires an explicit old-client compatibility gate, not elapsed time.
+No NATS or endpoint change is required.
 The [nullable-event browser regression](../tests/found-footy-nullability.mjs)
 checks snapshots, search provenance, inline enrichment, reconnects and removed
 shared targets against the normal dev route with browser-local transport data.
+The existing connectivity suite also passes in Chromium and mobile WebKit,
+including calendar, video URL dismissal, search races and foreground recovery.
 
 Goal rows always retain both team names and the event-score layout. A null
 `score_after` renders `?` for each score, with scoring-side highlighting only

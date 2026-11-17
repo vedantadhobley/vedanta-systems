@@ -46,6 +46,10 @@ visual redesign. The [live-data contract](./found-footy-live-data.md) and
   name-only actors, periods and confirmation. Keep source enablement under the
   Found Footy owner's separate rollout gate. Do not deploy the exploration
   branch's unfinished shell work with this compatibility release.
+- [ ] Remove wire-only diagnostic forwarding only after an explicit old-client
+  compatibility gate. Older bundles still require `debounce_count`; current
+  clean types and validators neither require nor interpret it. BFF-first then
+  frontend deployment preserves the old numeric producer during rollout.
 - [ ] Deploy the validated search request-ownership correction.
   The [search contract](./found-footy-live-data.md#search-request-ownership)
   owns cancellation and stale-response handling; this is separate from the

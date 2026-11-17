@@ -123,7 +123,7 @@ test('fixtures endpoint mirrors the public presentation contract and removes leg
   assert.equal('round' in fixture.league, false)
   assert.equal('type' in event, false)
   assert.equal('phase' in event, false)
-  assert.equal('debounce_count' in event, false)
+  assert.equal('debounce_count' in event && event.debounce_count, source.events[0].debounce_count)
   assert.equal('_event_id' in event, false)
 })
 
@@ -163,9 +163,10 @@ test('all resource reads preserve nullable clocks, name-only actors, periods and
         presentation_state: variant.presentation_state, minute: variant.minute, extra: variant.extra,
         period: 'period' in variant ? variant.period : '',
         team: variant.team, player: variant.player, assist: variant.assist, presentation: variant.presentation,
+        ...('debounce_count' in variant ? { debounce_count: variant.debounce_count } : {}),
         videos: variant.videos.map(video => ({ ...video, url: `/api/found-footy/video/${video.share_id}` })),
       })
-      assert.equal('debounce_count' in received, false)
+      assert.equal('debounce_count' in received, 'debounce_count' in variant)
       assert.equal(path.startsWith('/event/') ? isSharedEventTargetResponse(body)
         : path.startsWith('/search') ? isSearchResponse(body) : isFixturesResponse(body), true)
     }

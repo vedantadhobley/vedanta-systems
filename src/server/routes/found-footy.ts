@@ -227,6 +227,9 @@ export function createFoundFootyRouter(config: FoundFootyConfig): Router {
       player: e.player,
       assist: e.assist,
       presentation: e.presentation,
+      // Older open tabs require this wire field. Forward it when supplied,
+      // without making it part of the clean model or deriving any progress.
+      ...(e.debounce_count === undefined ? {} : { debounce_count: e.debounce_count }),
       videos: (e.videos || []).map(video => ({ ...video, url: videoUrl(video.share_id) })),
     }
   }
