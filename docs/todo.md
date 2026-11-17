@@ -26,9 +26,10 @@ Correctness work and outstanding validation are independent of the paused
 visual redesign. The [live-data contract](./found-footy-live-data.md) and
 [media contract](./found-footy-media.md) own current behavior.
 
-- [ ] Finish the scoped nullable-event consumer rollout: BFF first, then
-  frontend, followed by old-tab handling before native producer enablement.
-  Keep unrelated viewport, rotation and shell work outside this release.
+- [ ] Finish the scoped nullable-event frontend rollout and old-tab handling
+  before native producer enablement. The
+  [BFF-only release](../deploy/releases/2026-11-17-nullable-bff.md) is deployed;
+  keep unrelated viewport, rotation and shell work outside the frontend release.
 - [ ] Give search requests cancellation and generation ownership. Older or
   cleared queries must not overwrite current results; route exit must dispose
   debounce timers and in-flight reads.

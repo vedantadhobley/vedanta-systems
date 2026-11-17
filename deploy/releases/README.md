@@ -7,9 +7,17 @@ in the [topic documentation](../../docs/README.md); deployment procedure belongs
 in the [infrastructure runbook](../INFRA-NOTES.md).
 
 The latest recorded frontend deployment is
-[video URL cleanup, October 15](./2026-10-15-video-url-cleanup.md), source
-`b3a2673`. Documentation-only commits after it do not change that runtime.
+[dismissal icons, October 27](./2026-10-27-dismissal-icons.md), source `c0a3cc3`.
+The BFF is on [November 17](./2026-11-17-nullable-bff.md), source `0361595`;
+the matching nullable-event frontend remains pending. Development shell changes
+are not part of these releases.
 
+- [November 17 — nullable-event BFF](./2026-11-17-nullable-bff.md) —
+  BFF-only compatibility rollout; frontend and native producer remain gated.
+- [October 27 — producer-owned dismissal icons](./2026-10-27-dismissal-icons.md) —
+  frontend-only stacked second-yellow cards; additive transport preserved.
+- [October 18 — stable goal-score layout](./2026-10-18-goal-score-layout.md) —
+  frontend/BFF unknown-score rendering, shared card formatting, and public checks.
 - [October 15 — video URL cleanup](./2026-10-15-video-url-cleanup.md) —
   frontend-only dismissal/history cleanup and public browser verification.
 - [October 10 — foreground recovery and finals](./2026-10-10-foreground-finals.md) —
