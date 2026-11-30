@@ -93,11 +93,25 @@ visual redesign. The [live-data contract](./found-footy-live-data.md) and
   permission, denied-entry retry and portrait return on-device; simulated browser
   API tests do not establish iPhone permission behavior. The media node and shared
   scroll owner remain unchanged.
+- [ ] Resolve the [fullscreen follow-up](./found-footy-media.md#fullscreen-follow-up-under-discussion):
+  starting/resuming a clip while already landscape is not handled by the current
+  rotation-only hook. Research and test orientation-locked physical posture
+  separately; do not promise that screen events or native fullscreen override
+  the phone's rotation lock. Runtime changes remain under discussion.
 - [ ] Add a physical-device playback matrix covering ordinary clip clicks and
   shared links, Safari and Chrome on iPhone, desktop Chrome, slow startup,
   mid-play buffering, long/precision scrubs, deliberate pause, background and
   foreground, page restore, autoplay rejection, range seeking, and real media
   errors. Both entry paths must converge on one player contract.
+
+---
+
+## Deferred — Found Footy casting
+
+- [ ] Revisit [AirPlay/Cast session ownership](./found-footy-media.md#casting-deferred).
+  Casting is tabled, not an active implementation slice. The proposed connection
+  survives overlay dismissal and sends the next selected clip to the same device;
+  agree route-exit policy and validate actual receiver/browser support first.
 
 ---
 

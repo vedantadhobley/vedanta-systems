@@ -258,6 +258,74 @@ and cleanup in Chromium and mobile WebKit. Its fullscreen and screen-orientation
 APIs are controlled stubs: these prove application policy, not that an iPhone
 will grant an automatic native-fullscreen request.
 
+## Casting (deferred)
+
+Casting is tabled as of 2026-11-30. No casting implementation or deployment is
+authorized by this discussion. The current video explicitly disables remote
+playback and has no custom AirPlay or Google Cast integration.
+
+The proposed experience is one Found Footy route-owned playback session, not
+one connection per modal or a site-wide casting framework. Show device selection
+in the player and a persistent connected indicator while browsing fixtures.
+Closing the overlay should not disconnect the receiver; selecting another clip
+should load it into that same session. After a clip ends, retain the connection
+while the browser/receiver permits, without an automatic clip queue or fake
+keepalive media. Keep stopping media, dismissing the overlay and disconnecting
+the receiver distinct. Confirm route-exit policy before implementation.
+
+AirPlay can use the browser's native route picker; Google Cast's sender SDK can
+use the default media receiver without a custom TV application. Their support
+is not interchangeable: Google's web sender does not support iPhone Chrome.
+Use capability detection, explicit user device selection and real-device tests.
+See [Apple's AirPlay control guide](https://developer.apple.com/documentation/webkitjs/adding_an_airplay_button_to_your_safari_media_controls)
+and [Google's web sender support](https://developers.google.com/cast/docs/web_sender).
+
+Implementation must separate playback/output ownership from modal visibility.
+The current modal unmounts on close, replaces the media node on URL changes and
+resets local mute/playback state for every clip. For AirPlay/native routing,
+retain a media element rather than deliberately tearing down the chosen output;
+this does not guarantee receiver continuity across every source change. For
+Google Cast, load new clips through the existing Cast session. Preserve local
+muted autoplay, but do not apply local startup recovery, forced mute or automatic
+phone fullscreen to active remote playback.
+
+Pass an absolute public HTTPS media URL to the receiver, not an internal Garage
+redirect or a development/tailnet hostname. Verify receiver access, range/CORS
+behavior, codec support, seeking and expired media. The existing public media
+proxy is the starting point; no extra streaming service or NATS subject is
+selected. Start with native controls before adding broader session management.
+
+## Fullscreen follow-up (under discussion)
+
+The requested behavior is landscape fullscreen when a playing phone is turned
+sideways, and when a clip starts or resumes with the phone already sideways.
+The user also wants this when the phone's orientation lock is enabled. This is
+a product goal, not a claim that current browsers permit every case.
+
+The current source/dev hook only reacts to a reported portrait-to-landscape
+screen transition while already playing. It does not re-evaluate eligibility on
+playback starting in landscape. Screen orientation describes the displayed
+orientation, not an independent physical-posture sensor: an OS orientation lock
+can keep both the viewport and reported screen orientation in portrait while
+the handset is sideways.
+
+Sensor-based posture detection is a separate, permission-gated option, not an
+orientation-lock bypass. On browsers that require it, requesting sensor access
+needs a user gesture and secure context. Sensor permission does not grant native
+fullscreen or the ability to force landscape. The
+[device-orientation specification](https://www.w3.org/TR/orientation-event/)
+and [screen-orientation specification](https://www.w3.org/TR/screen-orientation/)
+describe these distinct APIs. WebKit's
+[orientation-lock support discussion](https://bugs.webkit.org/show_bug.cgi?id=257695)
+records historical iPhone/iPad restrictions, not acceptance on today's devices;
+capability-check and test actual target browsers before selecting an approach.
+
+Next implementation discussion should separate ordinary landscape startup from
+locked-screen posture detection, native fullscreen entry and landscape control.
+Preserve explicit fullscreen fallback, uncropped media, deliberate user exit,
+playback position and the underlying page. No sensor prompt, forced orientation
+or new fullscreen runtime behavior is implemented by this documentation update.
+
 ## State model
 
 Keep these states distinct:

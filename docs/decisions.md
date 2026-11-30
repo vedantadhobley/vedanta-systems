@@ -36,3 +36,12 @@ full-viewport uncropped inline fallback and explicit gesture retry when the
 browser blocks entry. Never force playback or treat desktop resizing as rotation.
 The [media contract](./found-footy-media.md#viewport-bounded-player-sourcedev)
 owns policy and physical-phone acceptance. Source/dev only; not a deployment.
+
+## 2026-11-30 — defer Found Footy casting
+
+Document and table AirPlay/Google Cast rather than expanding the current player
+slice. Preserve the proposed distinction between modal visibility, selected clip
+and output-session lifetime for later review; it is not a finalized cross-site
+player architecture. The [media guide](./found-footy-media.md#casting-deferred)
+owns the proposal and platform limits. Discuss fullscreen/landscape behavior
+separately; this decision authorizes no casting runtime change or deployment.
