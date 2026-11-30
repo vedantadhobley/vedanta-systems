@@ -88,16 +88,21 @@ visual redesign. The [live-data contract](./found-footy-live-data.md) and
 - [ ] Review the [viewport-bounded player](./found-footy-media.md#viewport-bounded-player-sourcedev)
   on physical iPhone Safari/Chrome before promotion: real browser bars, notch,
   portrait/landscape, deliberate pause, scrubbing and native fullscreen exit.
-  The source/dev player attempts native fullscreen on playing phone rotation,
+  The source/dev player attempts native fullscreen on playing phone rotation
+  and playback start/resume when already landscape,
   with full-viewport inline fallback and explicit gesture retry. Verify automatic
   permission, denied-entry retry and portrait return on-device; simulated browser
   API tests do not establish iPhone permission behavior. The media node and shared
   scroll owner remain unchanged.
-- [ ] Resolve the [fullscreen follow-up](./found-footy-media.md#fullscreen-follow-up-under-discussion):
-  starting/resuming a clip while already landscape is not handled by the current
-  rotation-only hook. Research and test orientation-locked physical posture
-  separately; do not promise that screen events or native fullscreen override
-  the phone's rotation lock. Runtime changes remain under discussion.
+- [ ] Verify consecutive real-clip switches while landscape on a physical phone.
+  The source-rearm regression uses controlled media state: the decoded two-source
+  headless WebKit fixture also crashes with replacement auto-entry blocked, so
+  its real-media acceptance remains unresolved, not covered by the policy stub.
+- [ ] Resolve the [orientation-lock follow-up](./found-footy-media.md#fullscreen-follow-up-orientation-lock-under-discussion):
+  research and test locked-screen physical posture separately from the source/dev
+  landscape-start fix. Do not promise that screen events or native fullscreen
+  override the phone's rotation lock. Sensor/forced-orientation changes remain
+  under discussion.
 - [ ] Add a physical-device playback matrix covering ordinary clip clicks and
   shared links, Safari and Chrome on iPhone, desktop Chrome, slow startup,
   mid-play buffering, long/precision scrubs, deliberate pause, background and

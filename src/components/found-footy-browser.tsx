@@ -1335,9 +1335,6 @@ const MemoizedVideoModal = memo(function VideoModal({
   const [dismissedReplacement, setDismissedReplacement] = useState(false)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const showControls = useCallback(() => setControlsEnabled(true), [])
-  const { isFullscreen, isExpanded, canFullscreen, toggleFullscreen } = useVideoFullscreen(
-    videoRef, url, mediaState === 'available', showControls,
-  )
   const mountedAtRef = useRef(performance.now())
   const lastCurrentTimeRef = useRef(0)
   const lastProgressAtRef = useRef(performance.now())
@@ -1427,6 +1424,12 @@ const MemoizedVideoModal = memo(function VideoModal({
       video.pause()
     }
   }, [url, attemptPlayback, invalidatePlaybackAttempts])
+
+  // Initialize local playback/controls first. A video that is already ready
+  // can enter fullscreen during this hook's initial eligibility check.
+  const { isFullscreen, isExpanded, canFullscreen, toggleFullscreen } = useVideoFullscreen(
+    videoRef, url, mediaState === 'available', showControls,
+  )
 
   // Some browsers resolve play() and report `paused=false` without advancing
   // the timeline. Detect only that narrow startup failure. Normal buffering is

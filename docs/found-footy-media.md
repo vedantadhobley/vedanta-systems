@@ -207,9 +207,11 @@ in the DOM and title attributes. Close/share/download and custom unmute have
 44px targets. Once native controls are requested, custom unmute moves above
 their bottom transport strip.
 
-On a touch device, a physical portrait-to-landscape rotation while the video
-is playing requests native video fullscreen. Paused, ended, hidden or unloaded
-video does not trigger it. Desktop viewport resizing is not rotation. The
+On a touch device, playing video in reported landscape requests native video
+fullscreen. This includes playback starting already landscape, resuming after
+turning sideways while paused, and turning sideways during playback. Paused,
+ended, hidden or unloaded video does not trigger it. Desktop viewport resizing
+is not rotation. The
 [fullscreen hook](../src/lib/use-video-fullscreen.ts) prefers WebKit's native
 video API where available, otherwise the standard Fullscreen API. It reveals
 native controls but does not change playback, mute state, source or route.
@@ -226,9 +228,13 @@ allows user-generated orientation changes, but browser implementations and
 WebKit's native media gesture restrictions differ. If entry is rejected or
 unsupported, retain the expanded inline view; where a fullscreen API exists,
 the explicit **Enter fullscreen** button allows a user-gesture retry. Do not
-fake play/unmute gestures or repeatedly request entry. Returning to portrait
-restores the normal modal and requests exit only from fullscreen this rotation
-entered, not fullscreen the user entered manually. Exiting native fullscreen
+fake play/unmute gestures or repeatedly request entry. Make at most one automatic
+attempt per clip and landscape visit: recurring playback/readiness events after
+buffering, rejection or deliberate fullscreen exit cannot reopen it. Explicit
+fullscreen retry remains available; a return to portrait or a newly opened clip
+re-arms automatic entry. Returning to portrait restores the normal modal and
+requests exit only from fullscreen this policy entered automatically, not
+fullscreen the user entered manually. Exiting native fullscreen
 while still landscape does not immediately reopen it.
 
 Rotation keeps the same video element and page position. It does not lock
@@ -252,11 +258,20 @@ media and physical-phone behavior still need acceptance. The capped one-shot
 browser service provides writable `/var/tmp` for WebKit media buffering while
 keeping its root filesystem read-only.
 
-The [rotation regression](../tests/found-footy-rotation.mjs) exercises automatic
-entry, rejection/manual retry, orientation and playback guards, pending entry,
-and cleanup in Chromium and mobile WebKit. Its fullscreen and screen-orientation
+The [rotation regression](../tests/found-footy-rotation.mjs) exercises landscape
+startup/resume, automatic entry, rejection/manual retry, deliberate-exit
+suppression, orientation and playback guards, pending entry, and cleanup in
+Chromium and mobile WebKit. Its fullscreen and screen-orientation
 APIs are controlled stubs: these prove application policy, not that an iPhone
 will grant an automatic native-fullscreen request.
+
+Ordinary startup/resume checks decode the bundled sample. The source-change
+case tests React replacement and fullscreen re-arming with controlled media
+state, not a second decode. A decoded two-source fixture repeatedly closed
+headless WebKit, including a control that blocked the second automatic entry;
+one runner also reported an OOM at the unchanged 1 GiB cap. That does not
+establish the runtime fix as its cause or certify decoded clip switching.
+Keep consecutive real-clip switching in landscape in physical-phone acceptance.
 
 ## Casting (deferred)
 
@@ -295,19 +310,20 @@ behavior, codec support, seeking and expired media. The existing public media
 proxy is the starting point; no extra streaming service or NATS subject is
 selected. Start with native controls before adding broader session management.
 
-## Fullscreen follow-up (under discussion)
+## Fullscreen follow-up: orientation lock (under discussion)
 
 The requested behavior is landscape fullscreen when a playing phone is turned
 sideways, and when a clip starts or resumes with the phone already sideways.
 The user also wants this when the phone's orientation lock is enabled. This is
 a product goal, not a claim that current browsers permit every case.
 
-The current source/dev hook only reacts to a reported portrait-to-landscape
-screen transition while already playing. It does not re-evaluate eligibility on
-playback starting in landscape. Screen orientation describes the displayed
-orientation, not an independent physical-posture sensor: an OS orientation lock
-can keep both the viewport and reported screen orientation in portrait while
-the handset is sideways.
+The source/dev hook now checks the same entry policy on playback readiness,
+playback start and screen-orientation changes. Starting or resuming already
+landscape no longer needs another rotation. This is not an orientation-lock
+bypass: screen orientation describes the displayed orientation, not an
+independent physical-posture sensor. An OS orientation lock can keep both the
+viewport and reported screen orientation in portrait while the handset is
+sideways.
 
 Sensor-based posture detection is a separate, permission-gated option, not an
 orientation-lock bypass. On browsers that require it, requesting sensor access
@@ -320,11 +336,13 @@ describe these distinct APIs. WebKit's
 records historical iPhone/iPad restrictions, not acceptance on today's devices;
 capability-check and test actual target browsers before selecting an approach.
 
-Next implementation discussion should separate ordinary landscape startup from
-locked-screen posture detection, native fullscreen entry and landscape control.
+Further implementation discussion must separate locked-screen posture detection,
+native fullscreen entry and landscape control.
 Preserve explicit fullscreen fallback, uncropped media, deliberate user exit,
-playback position and the underlying page. No sensor prompt, forced orientation
-or new fullscreen runtime behavior is implemented by this documentation update.
+playback position and the underlying page. Neither sensor prompts nor forced
+orientation are part of the ordinary landscape-start fix. Physical-phone
+permission and fullscreen acceptance remain required before promoting that
+source/dev change.
 
 ## State model
 

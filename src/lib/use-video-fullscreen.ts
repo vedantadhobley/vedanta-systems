@@ -14,8 +14,8 @@ function screenOrientation(): Orientation {
   const type = window.screen.orientation?.type
   if (type?.startsWith('portrait')) return 'portrait'
   if (type?.startsWith('landscape')) return 'landscape'
-  // Older iPhones expose physical screen rotation here, not through the
-  // viewport. Keyboard, browser-chrome and desktop resizes are not rotation.
+  // Older iPhones expose display orientation here. Neither API measures
+  // handset posture through OS rotation lock; viewport resize is not rotation.
   if (typeof window.orientation === 'number') {
     return Math.abs(window.orientation) % 180 === 90 ? 'landscape' : 'portrait'
   }
@@ -46,6 +46,10 @@ export function useVideoFullscreen(
     let nativeFullscreen = video.webkitDisplayingFullscreen === true
     let ownership: Ownership | null = null
     let pending: { kind: 'native' | 'standard'; owner: Ownership } | null = null
+    // Playing can fire again after buffering or pause/resume. One automatic
+    // attempt per landscape visit respects denial and deliberate native exit.
+    let automaticEntryAttempted = false
+    let wasFullscreen = nativeFullscreen || document.fullscreenElement === video
 
     const supportsNative = () => typeof video.webkitEnterFullscreen === 'function'
       && video.webkitSupportsFullscreen !== false
@@ -72,6 +76,10 @@ export function useVideoFullscreen(
     const syncFullscreen = () => {
       if (!active) return
       const fullscreen = isCurrentFullscreen()
+      if (wasFullscreen && !fullscreen && screenOrientation() === 'landscape') {
+        automaticEntryAttempted = true
+      }
+      wasFullscreen = fullscreen
       if (fullscreen && pending) {
         ownership = pending.owner
         pending = null
@@ -102,6 +110,7 @@ export function useVideoFullscreen(
 
     const requestFullscreen = (owner: Ownership) => {
       if (!active || isCurrentFullscreen()) return
+      if (owner === 'manual' && screenOrientation() === 'landscape') automaticEntryAttempted = true
       showControls()
       if (screenOrientation() === 'landscape') setIsExpanded(true)
       if (pending?.kind === 'standard') {
@@ -138,24 +147,29 @@ export function useVideoFullscreen(
       }
     }
 
-    const handleOrientationChange = () => {
-      const next = screenOrientation()
-      const previous = orientation
-      orientation = next
-      if (next === previous) return
-      if (next === 'portrait') {
-        setIsExpanded(false)
-        if (ownership === 'auto') exitFullscreen()
-        return
-      }
+    const maybeEnterFullscreen = () => {
       if (
-        previous !== 'portrait' || next !== 'landscape'
+        !active || automaticEntryAttempted || screenOrientation() !== 'landscape'
         || navigator.maxTouchPoints <= 0
         || !window.matchMedia('(any-pointer: coarse)').matches
         || document.visibilityState !== 'visible'
         || video.paused || video.ended || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
       ) return
+      automaticEntryAttempted = true
       requestFullscreen('auto')
+    }
+
+    const handleOrientationChange = () => {
+      const next = screenOrientation()
+      if (next === orientation) return
+      orientation = next
+      if (next === 'portrait') {
+        automaticEntryAttempted = false
+        setIsExpanded(false)
+        if (ownership === 'auto') exitFullscreen()
+        return
+      }
+      maybeEnterFullscreen()
     }
 
     toggleRef.current = () => {
@@ -164,6 +178,8 @@ export function useVideoFullscreen(
     }
     video.addEventListener('loadedmetadata', updateCapability)
     video.addEventListener('emptied', updateCapability)
+    video.addEventListener('loadeddata', maybeEnterFullscreen)
+    video.addEventListener('playing', maybeEnterFullscreen)
     video.addEventListener('webkitbeginfullscreen', handleNativeBegin)
     video.addEventListener('webkitendfullscreen', handleNativeEnd)
     document.addEventListener('fullscreenchange', syncFullscreen)
@@ -173,12 +189,16 @@ export function useVideoFullscreen(
     else window.addEventListener('orientationchange', handleOrientationChange)
     updateCapability()
     syncFullscreen()
+    // Playback may have started before the effect installed its listeners.
+    maybeEnterFullscreen()
 
     return () => {
       active = false
       toggleRef.current = null
       video.removeEventListener('loadedmetadata', updateCapability)
       video.removeEventListener('emptied', updateCapability)
+      video.removeEventListener('loadeddata', maybeEnterFullscreen)
+      video.removeEventListener('playing', maybeEnterFullscreen)
       video.removeEventListener('webkitendfullscreen', handleNativeEnd)
       document.removeEventListener('fullscreenchange', syncFullscreen)
       if (modernOrientation) screen.removeEventListener('change', handleOrientationChange)

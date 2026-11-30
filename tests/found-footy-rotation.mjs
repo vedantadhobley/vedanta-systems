@@ -1,7 +1,7 @@
 // Native-fullscreen policy regression on the normal dev page and bundled media.
 // Fullscreen/orientation APIs are stubbed: this is not physical-iPhone acceptance.
+// Only source-rearm policy uses controlled media; other cases decode bundled video.
 // docker compose -f docker-compose.found-footy-browser-test.yml run --rm --no-deps \
-//   -v <task-temporary-directory>:/var/tmp \
 //   --entrypoint node browsers /app/tests/found-footy-rotation.mjs
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -17,7 +17,7 @@ const settle = page => page.evaluate(() => new Promise(resolve => {
 }))
 
 async function openPlayer(browser, { api = 'standard', legacy = false, touch = true,
-  initial = 'portrait', terminal = false } = {}) {
+  coarse = touch, initial = 'portrait', reject = false, terminal = false, replacement = false } = {}) {
   const context = await browser.newContext({
     viewport: initial === 'portrait' ? portrait : landscape, screen: portrait,
     isMobile: touch, hasTouch: touch, timezoneId: 'America/New_York',
@@ -27,10 +27,10 @@ async function openPlayer(browser, { api = 'standard', legacy = false, touch = t
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.clock.setFixedTime(new Date('2026-10-05T22:00:00Z'))
-  await page.addInitScript(({ api, legacy, initial, touch }) => {
+  await page.addInitScript(({ api, legacy, initial, touch, coarse, reject, replacement }) => {
     window.__rotation = {
       axis: initial, calls: [], transport: [], hidden: false,
-      reject: false, silent: false, pending: false, pendingEntry: null, target: null,
+      reject, silent: false, pending: false, pendingEntry: null, target: null,
       native: false, exits: 0, streams: 0, unhandled: [],
     }
     const state = window.__rotation
@@ -38,6 +38,14 @@ async function openPlayer(browser, { api = 'standard', legacy = false, touch = t
     // Linux Playwright WebKit reports zero even with hasTouch:true. Fixture
     // this phone capability explicitly; these remain policy, not device tests.
     Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: touch ? 5 : 0 })
+    const matchMedia = window.matchMedia.bind(window)
+    window.matchMedia = query => {
+      const result = matchMedia(query)
+      if (query === '(any-pointer: coarse)') {
+        Object.defineProperty(result, 'matches', { configurable: true, value: coarse })
+      }
+      return result
+    }
     Object.defineProperties(document, {
       hidden: { configurable: true, get: () => state.hidden },
       visibilityState: { configurable: true, get: () => state.hidden ? 'hidden' : 'visible' },
@@ -97,10 +105,28 @@ async function openPlayer(browser, { api = 'standard', legacy = false, touch = t
         ? function () { return enter(this, 'standard') } : undefined },
     })
     Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: window.__exitFullscreen })
+    const playback = new WeakMap()
+    const mediaState = video => {
+      if (!playback.has(video)) playback.set(video, { paused: true, time: 0.2 })
+      return playback.get(video)
+    }
+    if (replacement) Object.defineProperties(HTMLMediaElement.prototype, {
+      readyState: { configurable: true, get: () => 2 },
+      paused: { configurable: true, get() { return mediaState(this).paused } },
+      ended: { configurable: true, get: () => false },
+      currentTime: { configurable: true, get() { return mediaState(this).time },
+        set(value) { mediaState(this).time = value } },
+      currentSrc: { configurable: true, get() { return this.src } },
+    })
     for (const method of ['play', 'pause']) {
       const native = HTMLMediaElement.prototype[method]
       HTMLMediaElement.prototype[method] = function (...args) {
         state.transport.push(method)
+        if (replacement) {
+          mediaState(this).paused = method === 'pause'
+          this.dispatchEvent(new Event(method === 'play' ? 'playing' : 'pause'))
+          return method === 'play' ? Promise.resolve() : undefined
+        }
         return native.apply(this, args)
       }
     }
@@ -121,17 +147,20 @@ async function openPlayer(browser, { api = 'standard', legacy = false, touch = t
       }
       close() { this.closed = true; clearInterval(this.timer) }
     }
-  }, { api, legacy, initial, touch })
+  }, { api, legacy, initial, touch, coarse, reject, replacement })
   await page.route('**/api/github/contributions*', route => route.fulfill({ json: { contributions: [] } }))
   await page.route('**/api/found-footy/fixtures*', route => route.fulfill({ json: { fixtures } }))
   await page.route('**/api/found-footy/event/**', route => route.fulfill({ json: {
     found: true, eventId: fixtures[0].events[0].id, fixture: fixtures[0],
     kickoff: fixtures[0].kickoff, date: '2026-10-05', media: { share_id: 's_test', state: 'removed' },
   } }))
+  if (replacement) await page.route('**/api/found-footy/video/**', route => route.fulfill({
+    status: 204, body: '', headers: { 'access-control-allow-origin': '*' },
+  }))
   const url = new URL(baseUrl)
   url.search = terminal
     ? `?v=${fixtures[0].events[0].id}&s=s_test`
-    : '?previewPlayer=1'
+    : replacement ? '?previewClipUpdate=1' : '?previewPlayer=1'
   await page.goto(url.href, { waitUntil: 'domcontentloaded' })
   if (terminal) await page.getByText('video no longer available', { exact: true }).waitFor()
   else {
@@ -156,6 +185,18 @@ async function rotate(page, axis) {
 async function assertQuiet(page, count, label) {
   await settle(page)
   assert.equal(await calls(page), count, label)
+}
+async function playbackEvents(page) {
+  await page.locator('video').evaluate(video => {
+    for (const type of ['waiting', 'playing', 'loadeddata', 'playing']) {
+      video.dispatchEvent(new Event(type))
+    }
+  })
+  await settle(page)
+}
+async function pauseResume(page) {
+  await page.locator('video').evaluate(async video => { video.pause(); await video.play() })
+  await settle(page)
 }
 async function assertStable(page, before, label) {
   const after = await page.evaluate(() => {
@@ -247,74 +288,132 @@ async function checkEntry(browser, name, api, legacy = false) {
     await rotate(page, 'landscape')
     await assertQuiet(page, 1, 'duplicate modern/legacy and unchanged-orientation events do not request twice')
     await page.evaluate(() => window.__exitFullscreen())
+    await playbackEvents(page)
     await rotate(page, 'landscape')
-    await assertQuiet(page, 1, 'manual fullscreen exit does not immediately re-enter while still landscape')
+    await assertQuiet(page, 1, 'deliberate native exit survives playing, loadeddata, buffering and duplicate orientation events')
+    await assertStable(page, before, 'orientation and native exit')
+    await pauseResume(page)
+    await assertQuiet(page, 1, 'pause/resume after native exit does not re-enter in the same landscape visit')
+    await page.evaluate(() => { window.__rotation.transport = [] })
+    const resumed = await snapshot(page)
     await rotate(page, 'portrait')
     await rotate(page, 'landscape')
     assert.equal(await calls(page), 2, 'a new portrait-to-landscape transition re-arms auto entry')
     await rotate(page, 'portrait')
     assert.equal(await page.evaluate(() => window.__rotation.target), null, 'portrait exits auto-owned fullscreen')
-    await assertStable(page, before, 'orientation and native exit')
+    await assertStable(page, resumed, 're-armed orientation and native exit')
     await assertClean(page, errors)
     console.log(`PASS ${name} ${api} ${legacy ? 'legacy orientation' : 'ScreenOrientation'} playing entry, dedupe, exit and media identity`)
   } finally { await context.close() }
 }
 
-async function checkGuards(browser, name) {
-  const { context, page, errors } = await openPlayer(browser)
+async function checkInitialLandscape(browser, name, api, legacy = false) {
+  const { context, page, errors } = await openPlayer(browser, { api, legacy, initial: 'landscape' })
+  try {
+    assert.equal(await calls(page), 1, 'autoplay starting in landscape requests native fullscreen')
+    assert.equal(await page.evaluate(() => window.__rotation.calls[0].kind), api)
+    assert.notEqual(await page.evaluate(() => window.__rotation.target), null)
+    assert.equal(await page.locator('video').evaluate(video => video.controls), true,
+      'initial native entry retains browser controls after playback setup')
+    const before = await snapshot(page)
+    await playbackEvents(page)
+    await rotate(page, 'landscape')
+    await assertQuiet(page, 1, 'initial landscape entry is not repeated by loading, playing or orientation events')
+    await rotate(page, 'portrait')
+    assert.equal(await page.evaluate(() => window.__rotation.target), null,
+      'portrait exits auto-owned initial landscape fullscreen')
+    await assertStable(page, before, 'initial landscape autoplay and portrait exit')
+    await assertClean(page, errors)
+    console.log(`PASS ${name} ${api} ${legacy ? 'legacy orientation' : 'ScreenOrientation'} initial landscape autoplay and native controls`)
+  } finally { await context.close() }
+}
+
+async function checkGuards(browser, name, api) {
+  const { context, page, errors } = await openPlayer(browser, { api })
   try {
     await page.locator('video').evaluate(video => video.pause())
     const pausedTime = await page.locator('video').evaluate(video => video.currentTime)
     await rotate(page, 'landscape')
+    await playbackEvents(page)
     await assertQuiet(page, 0, 'paused media cannot auto-enter')
     assert.equal(await page.locator('video').evaluate(video => video.paused), true)
     assert.ok(Math.abs(await page.locator('video').evaluate(video => video.currentTime) - pausedTime) < 0.05)
     await page.locator('video').evaluate(video => video.play())
-    await assertQuiet(page, 0, 'resuming while already landscape is not a rotation')
+    await assertQuiet(page, 1, 'actual playback starting after paused rotation enters while already landscape')
+    assert.notEqual(await page.evaluate(() => window.__rotation.target), null)
     await rotate(page, 'portrait')
+    assert.equal(await page.evaluate(() => window.__rotation.target), null)
     await page.evaluate(() => { window.__rotation.hidden = true; document.dispatchEvent(new Event('visibilitychange')) })
     await rotate(page, 'landscape')
-    await assertQuiet(page, 0, 'hidden document cannot auto-enter')
+    await playbackEvents(page)
+    await assertQuiet(page, 1, 'hidden document cannot auto-enter on orientation, loadeddata or playing')
     await page.evaluate(() => { window.__rotation.hidden = false; document.dispatchEvent(new Event('visibilitychange')) })
-    await assertQuiet(page, 0, 'foregrounding while landscape is not a rotation')
+    await assertQuiet(page, 1, 'foregrounding alone does not request fullscreen')
     await rotate(page, 'portrait')
     await page.locator('video').evaluate(video => Object.defineProperty(video, 'ended', { configurable: true, value: true }))
     await rotate(page, 'landscape')
-    await assertQuiet(page, 0, 'ended media cannot auto-enter')
+    await playbackEvents(page)
+    await assertQuiet(page, 1, 'ended media cannot auto-enter on orientation, loadeddata or playing')
     await page.locator('video').evaluate(video => { delete video.ended })
     await rotate(page, 'portrait')
     await page.locator('video').evaluate(video => Object.defineProperty(video, 'readyState', { configurable: true, value: 0 }))
     await rotate(page, 'landscape')
-    await assertQuiet(page, 0, 'unready media cannot auto-enter')
+    await playbackEvents(page)
+    await assertQuiet(page, 1, 'unready media cannot auto-enter on orientation, loadeddata or playing')
+    await page.locator('video').evaluate(video => {
+      delete video.readyState
+      video.dispatchEvent(new Event('loadeddata'))
+    })
+    await assertQuiet(page, 2, 'loadeddata enters when already-playing landscape media becomes ready')
+    assert.notEqual(await page.evaluate(() => window.__rotation.target), null)
     await assertClean(page, errors)
-    console.log(`PASS ${name} paused, resumed-landscape, hidden, ended and unready guards`)
+    console.log(`PASS ${name} ${api} paused-landscape play, loadeddata readiness, hidden and ended guards`)
   } finally { await context.close() }
-  for (const options of [{ terminal: true }, { touch: false }, { initial: 'landscape' }]) {
-    const { context, page, errors } = await openPlayer(browser, options)
+}
+
+async function checkNonPhoneGuards(browser, name) {
+  const terminal = await openPlayer(browser, { terminal: true })
+  try {
+    await rotate(terminal.page, 'landscape')
+    await assertQuiet(terminal.page, 0, 'unavailable media cannot auto-enter')
+    assert.equal(await terminal.page.locator('video').count(), 0)
+    await assertClean(terminal.page, terminal.errors)
+  } finally { await terminal.context.close() }
+  for (const api of ['webkit', 'standard']) for (const options of [
+    { touch: false }, { touch: false, initial: 'landscape' },
+    { touch: true, coarse: false, initial: 'landscape' },
+  ]) {
+    const { context, page, errors } = await openPlayer(browser, { api, ...options })
     try {
       await page.setViewportSize(landscape)
       await rotate(page, 'landscape')
+      await playbackEvents(page)
+      await pauseResume(page)
       await assertQuiet(page, 0, `no auto entry for ${JSON.stringify(options)}`)
-      if (options.terminal) assert.equal(await page.locator('video').count(), 0)
+      await page.getByRole('button', { name: 'Enter fullscreen', exact: true }).click()
+      await assertQuiet(page, 1, 'non-phone guards do not block explicit fullscreen entry')
       await assertClean(page, errors)
     } finally { await context.close() }
   }
-  console.log(`PASS ${name} unavailable media, desktop orientation/resize and initially-landscape guards`)
+  console.log(`PASS ${name} unavailable media, desktop startup/resize/play and coarse-pointer guards`)
 }
 
-async function checkDenial(browser, name, api) {
-  const { context, page, errors } = await openPlayer(browser, { api })
+async function checkDenial(browser, name, api, initial = false) {
+  const { context, page, errors } = await openPlayer(browser,
+    { api, initial: initial ? 'landscape' : 'portrait', reject: true })
   try {
     const before = await snapshot(page)
-    await page.evaluate(() => { window.__rotation.reject = true })
-    await rotate(page, 'landscape')
+    if (!initial) await rotate(page, 'landscape')
     assert.equal(await calls(page), 1, 'auto entry attempts a supported native API')
     assert.equal(await page.evaluate(() => window.__rotation.target), null, 'denial stays in-page')
     await page.setViewportSize(landscape)
+    await playbackEvents(page)
     await rotate(page, 'landscape')
     await assertQuiet(page, 1, 'denial does not cause a retry loop')
     await assertExpandedGeometry(page)
     await assertStable(page, before, 'denied native entry')
+    await pauseResume(page)
+    await assertQuiet(page, 1, 'denied automatic entry does not retry after pause/resume in landscape')
     await page.evaluate(() => { window.__rotation.reject = false })
     await page.getByRole('button', { name: 'Enter fullscreen', exact: true }).click()
     await settle(page)
@@ -325,8 +424,90 @@ async function checkDenial(browser, name, api) {
     await settle(page)
     assert.equal(await page.evaluate(() => window.__rotation.target), null, 'explicit exit leaves native fullscreen')
     await assertClean(page, errors)
-    console.log(`PASS ${name} ${api} denial preserves playback and explicit entry/exit remains usable`)
+    console.log(`PASS ${name} ${api} ${initial ? 'initial landscape' : 'rotation'} denial, expanded fallback and explicit retry`)
   } finally { await context.close() }
+}
+
+async function checkManualEntry(browser, name, api) {
+  const { context, page, errors } = await openPlayer(browser, { api })
+  try {
+    await page.evaluate(() => { window.__rotation.reject = true })
+    await page.getByRole('button', { name: 'Enter fullscreen', exact: true }).click()
+    await assertQuiet(page, 1, 'portrait permits an explicit request even when its gesture is denied')
+    await page.evaluate(() => { window.__rotation.reject = false })
+    await rotate(page, 'landscape')
+    await assertQuiet(page, 2, 'portrait manual denial does not consume later landscape automatic entry')
+    await rotate(page, 'portrait')
+    assert.equal(await page.evaluate(() => window.__rotation.target), null,
+      'entry after portrait manual denial remains auto-owned')
+
+    await page.locator('video').evaluate(video => video.pause())
+    await rotate(page, 'landscape')
+    await assertQuiet(page, 2, 'paused landscape does not enter before an explicit gesture')
+    await page.getByRole('button', { name: 'Enter fullscreen', exact: true }).click()
+    await assertQuiet(page, 3, 'manual entry is available while paused in landscape')
+    assert.equal(await page.locator('video').evaluate(video => video.paused), true,
+      'manual fullscreen does not start playback')
+    await page.evaluate(() => window.__exitFullscreen())
+    await playbackEvents(page)
+    await page.locator('video').evaluate(video => video.play())
+    await playbackEvents(page)
+    await assertQuiet(page, 3, 'exiting manually-owned fullscreen suppresses later landscape media entry')
+    await rotate(page, 'portrait')
+    await rotate(page, 'landscape')
+    await assertQuiet(page, 4, 'portrait re-arms automatic entry after manual fullscreen exit')
+    await assertClean(page, errors)
+    console.log(`PASS ${name} ${api} portrait manual denial, paused manual entry and deliberate exit suppression`)
+  } finally { await context.close() }
+}
+
+async function checkSourceChange(browser, name, api) {
+  const { context, page, errors } = await openPlayer(browser,
+    { api, initial: 'landscape', replacement: true })
+  const crash = () => console.error(`CRASH ${name} ${api} source-change page`)
+  const disconnected = () => console.error(`DISCONNECTED ${name} ${api} source-change browser`)
+  page.on('crash', crash)
+  browser.on('disconnected', disconnected)
+  try {
+    assert.equal(await calls(page), 1)
+    await page.evaluate(() => window.__exitFullscreen())
+    await playbackEvents(page)
+    await assertQuiet(page, 1, 'the exited source stays suppressed in landscape')
+    const before = await snapshot(page)
+    await page.evaluate(() => {
+      // Let the removed node follow the real application's cleanup lifecycle.
+      window.__rotation.previousVideo = new WeakRef(window.__rotation.video)
+      window.__rotation.video = null
+    })
+    await page.getByRole('button', { name: 'Watch updated clip', exact: true }).click()
+    await page.waitForFunction(() => {
+      const video = document.querySelector('video')
+      return video !== window.__rotation.previousVideo.deref() && video?.readyState >= 2
+        && !video.paused && video.currentTime > 0.1
+    })
+    await assertQuiet(page, 2, 'a different source re-arms landscape autoplay without a rotation')
+    const after = await snapshot(page)
+    assert.notEqual(after.source, before.source, 'the replacement source URL changes')
+    for (const key of ['url', 'history', 'length', 'streams']) {
+      assert.deepEqual(after[key], before[key], `source change preserves ${key}`)
+    }
+    await playbackEvents(page)
+    await assertQuiet(page, 2, 'replacement source also has one automatic attempt per landscape visit')
+    assert.equal(await page.locator('video').evaluate(video => video.controls), true,
+      'replacement landscape entry retains native controls')
+    await rotate(page, 'portrait')
+    assert.equal(await page.evaluate(() => window.__rotation.target), null)
+    await assertClean(page, errors)
+    console.log(`PASS ${name} ${api} source change re-arms landscape autoplay without route or feed changes (controlled media)`)
+  } catch (error) {
+    console.error(`SOURCE_CHANGE_DIAGNOSTIC ${JSON.stringify({ name, api,
+      pageClosed: page.isClosed(), browserConnected: browser.isConnected(), errors })}`)
+    throw error
+  } finally {
+    page.off('crash', crash)
+    browser.off('disconnected', disconnected)
+    await context.close()
+  }
 }
 
 async function checkSilentNativeDenial(browser, name) {
@@ -336,6 +517,9 @@ async function checkSilentNativeDenial(browser, name) {
     await rotate(page, 'landscape')
     assert.equal(await calls(page), 1)
     assert.equal(await page.evaluate(() => window.__rotation.target), null)
+    await playbackEvents(page)
+    await pauseResume(page)
+    await assertQuiet(page, 1, 'silent native denial does not retry on buffering or pause/resume')
     await rotate(page, 'portrait')
     await rotate(page, 'landscape')
     assert.equal(await calls(page), 2, 'a new physical rotation retries after a silent native denial')
@@ -386,17 +570,35 @@ const engines = [['chromium', chromium], ['webkit-mobile', webkit]]
 if (process.env.FOOTY_ROTATION_ENGINE && !engines.some(([name]) => name === process.env.FOOTY_ROTATION_ENGINE)) {
   throw new Error(`Unknown FOOTY_ROTATION_ENGINE: ${process.env.FOOTY_ROTATION_ENGINE}`)
 }
+if (process.env.FOOTY_ROTATION_CASE && process.env.FOOTY_ROTATION_CASE !== 'source-change') {
+  throw new Error(`Unknown FOOTY_ROTATION_CASE: ${process.env.FOOTY_ROTATION_CASE}`)
+}
 for (const [name, engine] of engines.filter(([name]) => !process.env.FOOTY_ROTATION_ENGINE || name === process.env.FOOTY_ROTATION_ENGINE)) {
-  const browser = await engine.launch({ headless: true })
-  try {
-    await checkEntry(browser, name, 'webkit')
-    await checkEntry(browser, name, 'standard')
-    await checkEntry(browser, name, 'webkit', true)
-    await checkGuards(browser, name)
-    for (const api of ['webkit', 'standard']) await checkDenial(browser, name, api)
-    await checkSilentNativeDenial(browser, name)
-    await checkUnsupported(browser, name)
-    await checkPending(browser, name)
-  } finally { await browser.close() }
+  // Recycle browser processes between cases. WebKit media-process resources
+  // can outlive closed contexts and otherwise exceed the runner's 1 GiB cap.
+  const run = async check => {
+    const browser = await engine.launch({ headless: true })
+    try { await check(browser) } finally { await browser.close() }
+  }
+  if (process.env.FOOTY_ROTATION_CASE === 'source-change') {
+    for (const api of ['webkit', 'standard']) await run(browser => checkSourceChange(browser, name, api))
+    continue
+  }
+  await run(browser => checkEntry(browser, name, 'webkit'))
+  await run(browser => checkEntry(browser, name, 'standard'))
+  await run(browser => checkEntry(browser, name, 'webkit', true))
+  await run(browser => checkInitialLandscape(browser, name, 'webkit', true))
+  for (const api of ['webkit', 'standard']) {
+    await run(browser => checkInitialLandscape(browser, name, api))
+    await run(browser => checkGuards(browser, name, api))
+    await run(browser => checkDenial(browser, name, api))
+    await run(browser => checkDenial(browser, name, api, true))
+    await run(browser => checkManualEntry(browser, name, api))
+    await run(browser => checkSourceChange(browser, name, api))
+  }
+  await run(browser => checkNonPhoneGuards(browser, name))
+  await run(browser => checkSilentNativeDenial(browser, name))
+  await run(browser => checkUnsupported(browser, name))
+  await run(browser => checkPending(browser, name))
 }
 console.log('FOUND_FOOTY_ROTATION_POLICY_PASS (stubbed native APIs; physical iPhone acceptance remains required)')

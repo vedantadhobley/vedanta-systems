@@ -45,3 +45,14 @@ and output-session lifetime for later review; it is not a finalized cross-site
 player architecture. The [media guide](./found-footy-media.md#casting-deferred)
 owns the proposal and platform limits. Discuss fullscreen/landscape behavior
 separately; this decision authorizes no casting runtime change or deployment.
+
+## 2026-11-30 — evaluate landscape fullscreen on playback start
+
+Use the same guarded entry policy for playback starting/resuming already
+landscape and for rotation during playback. Attempt once per clip and landscape
+visit so buffering, rejected entry and deliberate native exit do not repeatedly
+reopen fullscreen. Manual retry remains explicit; portrait return/new clip
+re-arms automatic entry. Preserve playback, media identity and navigation.
+The [media guide](./found-footy-media.md#viewport-bounded-player-sourcedev) owns
+the source/dev behavior. Motion sensors and overriding OS rotation lock are not
+part of this slice; deployment and physical-phone acceptance remain separate.
