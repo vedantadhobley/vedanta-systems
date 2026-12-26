@@ -385,6 +385,13 @@ history compatibility, not permission to retain the old NATS subject.
 
 ### Reproducible verification
 
+Run `npm run test:nats-contracts` to check the [portal snapshot](../tests/nats/fixtures/)
+and [consumer tests](../tests/nats/contracts.test.ts) offline. The tests
+exercise status projection, batch IDs, event recovery and btop frame ordering.
+Update all JSON files and the checksum manifest from the same reviewed
+`portal` export. The [workspace messaging map](../../../vedanta-dhobley/docs/topology.md#messaging--events)
+identifies the authoring source. The app needs no infrastructure checkout.
+
 Run `npm run type-check` and `npm run test:found-footy` for the focused suite.
 The latter skips the real-NATS case unless `NATS_TEST_URL` is set. The isolated
 Docker gate runs it too, without host ports or production services:

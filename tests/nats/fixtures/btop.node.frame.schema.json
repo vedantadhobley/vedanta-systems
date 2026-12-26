@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.vedanta.systems/nats/btop.node.frame.schema.json",
+  "title": "btop.node.frame",
+  "description": "One canonical full or delta terminal frame published by the control plane that owns a node-local public-display btop agent. Core NATS only: current live state, not durable history.",
+  "allOf": [
+    { "$ref": "https://schemas.vedanta.systems/nats/envelope.schema.json" }
+  ],
+  "properties": {
+    "subject": {
+      "pattern": "^btop\\.[a-z0-9][a-z0-9-]{0,62}\\.frame$"
+    },
+    "payload": {
+      "type": "object",
+      "required": ["node", "session", "sequence", "frame"],
+      "additionalProperties": false,
+      "properties": {
+        "node": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+          "description": "Physical node slug. Must match the middle subject token."
+        },
+        "session": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Opaque id for one captured btop process lifetime. Changes after agent or btop restart."
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Strictly increasing frame number within the session."
+        },
+        "frame": {
+          "oneOf": [
+            { "$ref": "#/$defs/fullFrame" },
+            { "$ref": "#/$defs/deltaFrame" }
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "color": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-fA-F]{6}$"
+    },
+    "bold": {
+      "type": "integer",
+      "enum": [0, 1]
+    },
+    "cell": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "string", "minLength": 1, "maxLength": 1 },
+        { "$ref": "#/$defs/color" },
+        { "$ref": "#/$defs/color" },
+        { "$ref": "#/$defs/bold" }
+      ],
+      "items": false,
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "deltaCell": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "integer", "minimum": 0, "maximum": 5675 },
+        { "type": "string", "minLength": 1, "maxLength": 1 },
+        { "$ref": "#/$defs/color" },
+        { "$ref": "#/$defs/color" },
+        { "$ref": "#/$defs/bold" }
+      ],
+      "items": false,
+      "minItems": 5,
+      "maxItems": 5
+    },
+    "fullFrame": {
+      "type": "object",
+      "required": ["t", "c"],
+      "additionalProperties": false,
+      "properties": {
+        "t": { "const": "f" },
+        "c": {
+          "type": "array",
+          "minItems": 5676,
+          "maxItems": 5676,
+          "items": { "$ref": "#/$defs/cell" }
+        }
+      }
+    },
+    "deltaFrame": {
+      "type": "object",
+      "required": ["t", "d"],
+      "additionalProperties": false,
+      "properties": {
+        "t": { "const": "d" },
+        "d": {
+          "type": "array",
+          "maxItems": 5676,
+          "items": { "$ref": "#/$defs/deltaCell" }
+        }
+      }
+    }
+  }
+}
