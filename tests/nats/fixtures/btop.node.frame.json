@@ -1,0 +1,19 @@
+{
+  "id": "0198f3a0-1c2d-7e3f-8a4b-5c6d7e8f9a0c",
+  "ts": "2026-08-19T22:30:00Z",
+  "source": "nexus-control-plane",
+  "version": 1,
+  "subject": "btop.nexus0.frame",
+  "payload": {
+    "node": "nexus0",
+    "session": "0198f3a0-1c2d-7e3f-8a4b-5c6d7e8f9a0d",
+    "sequence": 42,
+    "frame": {
+      "t": "d",
+      "d": [
+        [127, "5", "a57fd8", null, 0],
+        [128, "2", "a57fd8", null, 1]
+      ]
+    }
+  }
+}

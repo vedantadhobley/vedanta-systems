@@ -12,6 +12,7 @@
     "test:found-footy": "node --import tsx --test src/lib/found-footy-presentation.test.ts src/lib/found-footy-live.test.ts src/lib/found-footy-route.test.ts src/server/routes/found-footy.test.ts",
     "test:scroll": "node --import tsx --test src/lib/use-transient-scroll-space.test.ts",
     "test:btop": "node --import tsx --test src/server/routes/btop.test.ts",
+    "test:nats-contracts": "(cd tests/nats/fixtures && sha256sum -c SHA256SUMS) && node --import tsx --test tests/nats/contracts.test.ts",
     "test:nats-auth": "node --import tsx --test src/server/nats-auth.test.ts",
     "api": "tsx src/server/index.ts"
   },
