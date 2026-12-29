@@ -16,7 +16,6 @@ services:
       # Use relative URLs so dev works from any device (Tailscale, phone, etc.)
       # Vite proxy handles /api -> api:3001
       #- VITE_FOOTY_API_URL=http://localhost:4101/api/found-footy
-      #- VITE_SPIN_CYCLE_API_URL=http://localhost:4101/api/spin-cycle
     restart: unless-stopped
     mem_limit: 2g
     memswap_limit: 2g
@@ -45,10 +44,6 @@ services:
       - NODE_OPTIONS=--max-old-space-size=768
       # Server-only GitHub credential for the cached contribution calendar.
       - GITHUB_TOKEN=${GITHUB_TOKEN}
-      # Spin Cycle PostgreSQL
-      - SPIN_CYCLE_POSTGRES_URI=postgresql://${SPIN_CYCLE_POSTGRES_USER}:${SPIN_CYCLE_POSTGRES_PASS}@spin-cycle-dev-postgres:5432/spincycle
-      # Long Exposure PostgreSQL (TimescaleDB; narratives table)
-      - LONG_EXPOSURE_POSTGRES_URI=postgresql://${LONG_EXPOSURE_POSTGRES_USER:?set LONG_EXPOSURE_POSTGRES_USER in .env}:${LONG_EXPOSURE_POSTGRES_PASS:?set LONG_EXPOSURE_POSTGRES_PASS in .env}@long-exposure-dev-postgres:5432/longexposure
       # Found Footy — Pattern B: proxy the Go read API (reshaped to the legacy
       # frontend shape in src/server/routes/found-footy.ts).
       - FOUND_FOOTY_API_URL=http://found-footy-dev-api:8081

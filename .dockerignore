@@ -20,3 +20,5 @@ btop/
 public/*.pdf
 public/videos/
 public/_redirects
+src/server/routes/spin-cycle.ts
+src/server/routes/long-exposure.ts

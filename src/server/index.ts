@@ -3,8 +3,6 @@ import cors from 'cors'
 
 // Import project routes
 import { createFoundFootyRouter } from './routes/found-footy'
-import { createSpinCycleRouter } from './routes/spin-cycle'
-import { createLongExposureRouter } from './routes/long-exposure'
 import { createGitHubRouter } from './routes/github'
 import { createBtopRouter } from './routes/btop'
 
@@ -24,16 +22,6 @@ const foundFootyConfig = {
   natsCredsPath: process.env.NATS_CREDS_FILE || '',
   // Scopes the NATS subscription to found-footy.<env>.> — one broker serves both envs.
   env: (isDev ? 'dev' : 'prod') as 'dev' | 'prod',
-}
-
-// Spin Cycle configuration (from environment)
-const spinCycleConfig = {
-  postgresUri: process.env.SPIN_CYCLE_POSTGRES_URI || '',
-}
-
-// Long Exposure configuration (from environment)
-const longExposureConfig = {
-  postgresUri: process.env.LONG_EXPOSURE_POSTGRES_URI || '',
 }
 
 // GitHub contribution calendar. The token stays in this API process; the
@@ -66,16 +54,6 @@ if (!foundFootyConfig.apiUrl) {
   console.warn('⚠️  FOUND_FOOTY_API_URL not set — found-footy routes will return 502')
 }
 
-// Validate Spin Cycle config
-if (!spinCycleConfig.postgresUri) {
-  console.warn('⚠️  SPIN_CYCLE_POSTGRES_URI not set — spin-cycle routes will fail')
-}
-
-// Validate Long Exposure config
-if (!longExposureConfig.postgresUri) {
-  console.warn('⚠️  LONG_EXPOSURE_POSTGRES_URI not set — long-exposure routes will fail')
-}
-
 if (!githubConfig.token) {
   console.warn('⚠️  GITHUB_TOKEN not set — contribution graph route will return 503')
 }
@@ -86,21 +64,6 @@ if (!githubConfig.token) {
 // Endpoints: /api/found-footy/health, /api/found-footy/fixtures, /api/found-footy/stream, etc.
 const foundFootyRouter = createFoundFootyRouter(foundFootyConfig)
 app.use('/api/found-footy', foundFootyRouter)
-
-// Spin Cycle - Claim verification pipeline
-// Endpoints: /api/spin-cycle/health, /api/spin-cycle/transcripts, /api/spin-cycle/claims/:id, /api/spin-cycle/stream, etc.
-if (spinCycleConfig.postgresUri) {
-  const spinCycleRouter = createSpinCycleRouter(spinCycleConfig)
-  app.use('/api/spin-cycle', spinCycleRouter)
-}
-
-// Long Exposure - Daily IEX market-data narrative feed
-// Endpoints: /api/long-exposure/health, /dates, /latest, /day/:date, /symbol/:symbol, /event/:id
-// All read-only — no write/refresh/admin surface, so no public-endpoint blocks needed at nginx.
-if (longExposureConfig.postgresUri) {
-  const longExposureRouter = createLongExposureRouter(longExposureConfig)
-  app.use('/api/long-exposure', longExposureRouter)
-}
 
 // GitHub contribution calendar — fixed user, read-only, cached server-side.
 app.use('/api/github', createGitHubRouter(githubConfig))
@@ -115,7 +78,6 @@ app.get('/api/health', (_req, res) => {
     environment: isDev ? 'development' : 'production',
     projects: {
       'found-footy': '/api/found-footy/health',
-      'spin-cycle': '/api/spin-cycle/health',
       'github-contributions': '/api/github/contributions',
       ...(showMonitors && {
         'btop-luv': '/api/btop/luv/health',
@@ -134,7 +96,6 @@ app.listen(PORT, () => {
   console.log(`📍 Routes:`)
   console.log(`   /api/health - Global health check`)
   console.log(`   /api/found-footy/* - Found Footy endpoints`)
-  console.log(`   /api/spin-cycle/* - Spin Cycle endpoints`)
   console.log(`   /api/github/contributions - Cached GitHub contribution calendar`)
   if (showMonitors) console.log(`   /api/btop/:node/* - NATS-backed multi-node system monitors`)
 })

@@ -6,8 +6,7 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        - VITE_FOOTY_API_URL=https://vedanta.systems/api/found-footy
-        - VITE_SPIN_CYCLE_API_URL=https://vedanta.systems/api/spin-cycle
+        - VITE_FOOTY_API_URL=/api/found-footy
     container_name: vedanta-systems-prod
     restart: unless-stopped
     mem_limit: 256m
@@ -21,7 +20,7 @@ services:
     depends_on:
       - api
 
-  # API serverndles all project APIs (/api/found-footy/*, /api/legal-tender/*, etc.)
+  # API serves Found Footy and the contribution calendar.
   api:
     container_name: vedanta-systems-prod-api
     build:
@@ -40,10 +39,6 @@ services:
       # Live-feed bridge: NODE_ENV=production scopes the subscription to found-footy.prod.>
       # on the shared workspace NATS, fanned to SSE.
       - NATS_URL=nats://nats:4222
-      # Spin Cycle PostgreSQL - connects to spin-cycle-prod-postgres on luv-prod network
-      - SPIN_CYCLE_POSTGRES_URI=postgresql://${SPIN_CYCLE_POSTGRES_USER}:${SPIN_CYCLE_POSTGRES_PASS}@spin-cycle-prod-postgres:5432/spincycle
-      # Long Exposure PostgreSQL (TimescaleDB; narratives) - long-exposure-prod-postgres on luv-prod
-      - LONG_EXPOSURE_POSTGRES_URI=postgresql://${LONG_EXPOSURE_POSTGRES_USER:?set LONG_EXPOSURE_POSTGRES_USER in .env}:${LONG_EXPOSURE_POSTGRES_PASS:?set LONG_EXPOSURE_POSTGRES_PASS in .env}@long-exposure-prod-postgres:5432/longexposure
     restart: unless-stopped
     mem_limit: 512m
     memswap_limit: 512m

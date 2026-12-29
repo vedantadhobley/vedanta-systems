@@ -1,9 +1,7 @@
 FROM node:18-alpine AS builder
 
 ARG VITE_FOOTY_API_URL
-ARG VITE_SPIN_CYCLE_API_URL
 ENV VITE_FOOTY_API_URL=${VITE_FOOTY_API_URL}
-ENV VITE_SPIN_CYCLE_API_URL=${VITE_SPIN_CYCLE_API_URL}
 
 WORKDIR /app
 COPY package.json package-lock.json* yarn.lock* pnpm-lock.yaml* ./
