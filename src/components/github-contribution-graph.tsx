@@ -1,10 +1,10 @@
-import { useEffect, useState, useRef, useMemo, useCallback } from 'react'
+import { useEffect, useLayoutEffect, useState, useRef, useMemo, useCallback } from 'react'
 
 /**
  * GitHub Contribution Graph - Standalone Component
  * 
  * Features:
- * - Fetches real GitHub contribution data via GraphQL API
+ * - Reads the server’s public GitHub contribution projection when visible
  * - Animated wave effect that reveals data left-to-right
  * - Fully responsive width calculation
  * - Background-agnostic (unrevealed squares are transparent/invisible)
@@ -26,7 +26,24 @@ interface ContributionDay {
 }
 
 interface ContributionResponse {
+  username: string
   contributions: ContributionDay[]
+  fetchedAt: string
+}
+
+function isCalendar(value: unknown, username: string): value is ContributionResponse {
+  if (!value || typeof value !== 'object') return false
+  const data = value as Partial<ContributionResponse>
+  if (data.username !== username || typeof data.fetchedAt !== 'string' || !Number.isFinite(Date.parse(data.fetchedAt))) return false
+  if (!Array.isArray(data.contributions) || !data.contributions.length) return false
+
+  return data.contributions.every(day => {
+    if (typeof day?.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day.date)) return false
+    const date = new Date(day.date)
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === day.date &&
+      Number.isSafeInteger(day.count) && day.count >= 0 &&
+      ['NONE', 'FIRST_QUARTILE', 'SECOND_QUARTILE', 'THIRD_QUARTILE', 'FOURTH_QUARTILE'].includes(day.level)
+  })
 }
 
 /**
@@ -73,25 +90,55 @@ interface GitHubContributionGraphProps {
   colors?: ColorScheme  // Optional: customize colors
 }
 
-export function GitHubContributionGraph({ 
-  username, 
-  colors = DEFAULT_COLORS
-}: GitHubContributionGraphProps) {
-  const [contributions, setContributions] = useState<ContributionDay[]>([])
-  const [dataReady, setDataReady] = useState(false) // Track if data is fetched
+export function GitHubContributionGraph({ username, colors = DEFAULT_COLORS }: GitHubContributionGraphProps) {
+  const [calendar, setCalendar] = useState<ContributionResponse | null>(null)
+  const [visible, setVisible] = useState(() => !document.hidden)
+
+  useEffect(() => {
+    let request: AbortController | undefined
+    const refresh = async () => {
+      setVisible(!document.hidden)
+      request?.abort()
+      if (document.hidden) return
+      const controller = new AbortController()
+      request = controller
+      try {
+        const response = await fetch('/api/github/contributions', { signal: controller.signal })
+        if (!response.ok) return
+        const data: unknown = await response.json()
+        if (!controller.signal.aborted && isCalendar(data, username)) setCalendar(data)
+      } catch {
+        // This decoration is optional. Keep the last good calendar during an outage.
+      }
+    }
+
+    void refresh()
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('online', refresh)
+    return () => {
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('online', refresh)
+      request?.abort()
+    }
+  }, [username])
+
+  if (!calendar || calendar.username !== username) return null
+  return <ContributionGrid username={username} colors={colors} contributions={calendar.contributions} visible={visible} />
+}
+
+function ContributionGrid({ username, colors, contributions, visible }: {
+  username: string
+  colors: ColorScheme
+  contributions: ContributionDay[]
+  visible: boolean
+}) {
   const [hasBeenRevealed, setHasBeenRevealed] = useState(false) // Track if data has been revealed once
   const [wavePosition, setWavePosition] = useState(-5) // Start off-screen left
   const [waveCycle, setWaveCycle] = useState(0) // Trigger for new wave cycles
-  const [error, setError] = useState<string | null>(null)
   const [weeksToShow, setWeeksToShow] = useState(52) // Start with max, will adjust
   const [revealTimes, setRevealTimes] = useState<Map<string, number>>(new Map()) // When each square was revealed
   const [, setRenderTick] = useState(0) // Force re-renders for fade updates
   const containerRef = useRef<HTMLDivElement>(null)
-  const waveIntervalRef = useRef<number | null>(null) // Track wave animation interval
-  const fadeAnimationRef = useRef<number | null>(null) // Track continuous fade animation
-  const autoRefreshTimerRef = useRef<number | null>(null) // Track auto-refresh timer
-  const dataReadyRef = useRef(dataReady) // Track current dataReady value for wave completion
-  const hasBeenRevealedRef = useRef(hasBeenRevealed) // Track current hasBeenRevealed value
 
   // Memoize intensity mappings (calculated once, reused for all squares)
   const levelToIntensityMap = useMemo(() => ({
@@ -111,60 +158,14 @@ export function GitHubContributionGraph({
     return 0
   }, [colors.level0, colors.level1, colors.level2, colors.level3, colors.level4])
 
-  // Keep refs in sync with state
+  // Animation timers run only while the calendar is visible.
   useEffect(() => {
-    dataReadyRef.current = dataReady
-  }, [dataReady])
+    if (!visible) return
+    const fade = window.setInterval(() => setRenderTick(tick => tick + 1), 1000 / 15)
+    return () => window.clearInterval(fade)
+  }, [visible])
 
-  useEffect(() => {
-    hasBeenRevealedRef.current = hasBeenRevealed
-  }, [hasBeenRevealed])
-
-  // Continuous fade animation - runs independently of wave movement
-  // Fully stops interval when tab is hidden to save CPU/battery/memory
-  useEffect(() => {
-    const frameRate = 15 // 15fps is enough for fade animation (reduced from 30)
-    
-    const runAnimation = () => {
-      setRenderTick(tick => tick + 1)
-    }
-    
-    const startAnimation = () => {
-      if (fadeAnimationRef.current === null) {
-        fadeAnimationRef.current = setInterval(runAnimation, 1000 / frameRate) as unknown as number
-      }
-    }
-    
-    const stopAnimation = () => {
-      if (fadeAnimationRef.current !== null) {
-        clearInterval(fadeAnimationRef.current)
-        fadeAnimationRef.current = null
-      }
-    }
-    
-    // Start/stop based on visibility
-    const handleVisibility = () => {
-      if (document.hidden) {
-        stopAnimation()
-      } else {
-        startAnimation()
-      }
-    }
-    
-    document.addEventListener('visibilitychange', handleVisibility)
-    
-    // Only start if visible
-    if (!document.hidden) {
-      startAnimation()
-    }
-    
-    return () => {
-      stopAnimation()
-      document.removeEventListener('visibilitychange', handleVisibility)
-    }
-  }, []) // Run once on mount
-  // Calculate weeks to show based on available width
-  useEffect(() => {
+  useLayoutEffect(() => {
     const calculateWeeks = () => {
       if (!containerRef.current?.parentElement) return
       
@@ -179,8 +180,7 @@ export function GitHubContributionGraph({
       setWeeksToShow(Math.max(calculatedWeeks, 10))
     }
 
-    // Wait for next tick to ensure ref is attached
-    const timer = setTimeout(calculateWeeks, 0)
+    calculateWeeks()
 
     // Use ResizeObserver for live updates
     const resizeObserver = new ResizeObserver(calculateWeeks)
@@ -192,66 +192,15 @@ export function GitHubContributionGraph({
     window.addEventListener('resize', calculateWeeks)
 
     return () => {
-      clearTimeout(timer)
       resizeObserver.disconnect()
       window.removeEventListener('resize', calculateWeeks)
     }
   }, [])
 
-  // Fetch the sanitized contribution projection from the BFF. GitHub credentials
-  // never enter the browser; the API owns authentication and upstream caching.
-  const fetchContributions = useCallback(async () => {
-    try {
-      const response = await fetch('/api/github/contributions')
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch GitHub data')
-      }
-
-      const data = await response.json() as ContributionResponse
-      if (!Array.isArray(data.contributions)) {
-        throw new Error('Invalid GitHub contribution response')
-      }
-      
-      setContributions(data.contributions)
-      setDataReady(true)
-      setError(null)
-    } catch (err) {
-      console.error('Error fetching contributions:', err)
-      
-      // Only show error UI if we've never successfully loaded data
-      if (!hasBeenRevealedRef.current) {
-        setError(err instanceof Error ? err.message : 'Failed to load contributions')
-      }
-    }
-  }, [])
-
-  // Contribution data changes slowly. Refresh independently of the decorative
-  // wave so animation cycles do not become upstream API traffic.
+  // The animation cadence is independent of API refreshes.
   useEffect(() => {
-    fetchContributions()
-    const refreshInterval = setInterval(fetchContributions, 15 * 60 * 1000)
-
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') fetchContributions()
-    }
-    document.addEventListener('visibilitychange', handleVisibility)
-
-    return () => {
-      clearInterval(refreshInterval)
-      document.removeEventListener('visibilitychange', handleVisibility)
-    }
-  }, [fetchContributions])
-
-  // Wave animation effect - animates continuously over the latest data.
-  useEffect(() => {
-    // Clear any existing intervals/timers
-    if (waveIntervalRef.current) clearInterval(waveIntervalRef.current)
-    if (autoRefreshTimerRef.current) clearTimeout(autoRefreshTimerRef.current)
-    
-    // DO NOT clear reveal times - they persist across waves
-    // This ensures squares continue their natural fade until repainted
-    
+    if (!visible) return
+    let nextWave: number | undefined
     let frame = 0
     const frameRate = 60
     const columnsPerSecond = 20
@@ -263,7 +212,7 @@ export function GitHubContributionGraph({
     // Reset wave position - start from left edge
     setWavePosition(-5)
     
-    waveIntervalRef.current = setInterval(() => {
+    const wave = window.setInterval(() => {
       frame++
       const currentPosition = (frame * distancePerFrame) - 5
       setWavePosition(currentPosition)
@@ -284,37 +233,18 @@ export function GitHubContributionGraph({
         }
       }
       
-      // When wave reaches the end
       if (currentPosition >= weeksToShow + 5) {
-        if (waveIntervalRef.current) clearInterval(waveIntervalRef.current)
-        
-        // Read current values from refs (not stale closure values)
-        const currentDataReady = dataReadyRef.current
-        const currentHasBeenRevealed = hasBeenRevealedRef.current
-        
-        // Update revealed state based on data availability
-        if (currentDataReady && !currentHasBeenRevealed) {
-          // Data is ready and this is first reveal - mark as revealed
-          setHasBeenRevealed(true)
-        } else if (!currentDataReady && currentHasBeenRevealed) {
-          // Data was lost and erasure wave just completed - reset revealed state
-          setHasBeenRevealed(false)
-        }
-        
-        // Wave completed - schedule next wave based on data availability
-        const delayMs = currentDataReady ? 5000 : 1000 // 5 seconds if data ready, 1 second if not
-        
-        autoRefreshTimerRef.current = setTimeout(() => {
-          setWaveCycle(prev => prev + 1) // Increment to trigger new wave
-        }, delayMs) as unknown as number
+        window.clearInterval(wave)
+        setHasBeenRevealed(true)
+        nextWave = window.setTimeout(() => setWaveCycle(prev => prev + 1), 5000)
       }
-    }, 1000 / frameRate) as unknown as number
-    
+    }, 1000 / frameRate)
+
     return () => {
-      if (waveIntervalRef.current) clearInterval(waveIntervalRef.current)
-      if (autoRefreshTimerRef.current) clearTimeout(autoRefreshTimerRef.current)
+      window.clearInterval(wave)
+      window.clearTimeout(nextWave)
     }
-  }, [waveCycle, weeksToShow])
+  }, [waveCycle, weeksToShow, visible])
 
   const getColor = (level: string) => {
     switch (level) {
@@ -386,18 +316,6 @@ export function GitHubContributionGraph({
     return Math.max(opacity, 0.25)
   }
 
-  // Only show error if we have never loaded data and have an error
-  // Otherwise, keep showing the graph (even if empty/pulsing)
-  if (error && !hasBeenRevealed && contributions.length === 0) {
-    return (
-      <div className="flex justify-center w-full">
-        <div className="text-sm text-corpo-text opacity-50">
-          {error}
-        </div>
-      </div>
-    )
-  }
-
   // Group contributions into weeks for display
   const weeks: ContributionDay[][] = []
   for (let i = 0; i < contributions.length; i += 7) {
@@ -424,6 +342,7 @@ export function GitHubContributionGraph({
           <div className="flex justify-center w-full">
             <a 
               href={`https://github.com/${username}`}
+              aria-label={`GitHub contributions for ${username}`}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex gap-1 cursor-pointer"

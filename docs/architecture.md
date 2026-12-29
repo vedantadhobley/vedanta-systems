@@ -88,22 +88,36 @@ Never use the pre-migration live environment as a list of required peers.
 
 ### Portal-owned external data — GitHub contributions
 
-The contribution masthead reads GitHub through the Express BFF:
+The masthead requests `GET /api/github/contributions` on visible mount,
+return to the tab and network recovery. It hides the graph until valid
+data arrives and keeps the last graph if a later request fails. Animation
+does not trigger network requests.
 
-```
-browser
-  → GET /api/github/contributions
-  → vedanta-systems-{env}-api
-  → GitHub GraphQL API (server-only GITHUB_TOKEN)
-```
+The [Express route](../src/server/routes/github.ts) queries GitHub GraphQL
+for `vedantadhobley` only. It verifies the credential owner and projects
+the account, fetch time and daily date, count and level. It sets
+`Cache-Control: no-store`. The `X-Contributions-Cache` response header
+describes each read.
 
-The route is fixed to `vedantadhobley`; it is not a general GitHub proxy.
-It returns only contribution date, count, and level, caches the upstream
-response for 15 minutes, and serves the last successful response if a
-refresh fails. The classic PAT has only `read:user`, which includes
-publicized private contribution counts but grants no repository-content or
-write access. Never pass this credential through a `VITE_*` variable:
-Vite substitutes those values into the public browser bundle.
+| Header | Result |
+|---|---|
+| `hit` | The cached result is less than 15 minutes old. |
+| `stale` | Return the last success immediately. If eligible, refresh in the background for the next read. |
+| `refresh` | A cold read obtained a new result. Concurrent readers share the request. |
+| `empty` | No usable result. HTTP 200 with an empty contributions list and null fetch time. |
+
+The API limits a query to five seconds and pauses retries for a minute
+after a failure. The next eligible read triggers another attempt.
+`GITHUB_CONTRIBUTIONS_CACHE_FILE` selects the optional durable JSON file.
+The API validates its contents on startup, preserves its original fetch
+time and replaces it atomically after success. A write error leaves the
+in-memory cache usable. Give each instance its own directory.
+
+Use the API-only `GITHUB_TOKEN_FILE` on joi. The API reads that file at
+startup. An invalid mount disables refresh. Development accepts
+`GITHUB_TOKEN` when no file is selected and keeps a project-local Docker
+cache volume. Keep credentials out of Vite, images, logs and browser
+responses. Recreate the API after rotating a file mount.
 
 ### btop — native collection through Control and NATS
 

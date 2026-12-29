@@ -128,11 +128,8 @@ function DirectoryListing() {
 
   return (
     <AppShell currentPath={currentPath} onNavigate={handleNavigate}>
-        {/* GitHub Contribution Graph - shows on all pages */}
-        <div className="w-full">
-          <GitHubContributionGraph username="vedantadhobley" />
-        </div>
-        
+        <GitHubContributionGraph username="vedantadhobley" />
+
         <div className="portal-content w-full max-w-[1140px] mx-auto pt-4 pb-8">
           {/* Found Footy Browser - ~/workspace/found-footy */}
           {fsPath === '~/workspace/found-footy' && (

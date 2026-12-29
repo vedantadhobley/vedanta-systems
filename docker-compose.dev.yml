@@ -43,7 +43,8 @@ services:
       - NODE_ENV=development
       - NODE_OPTIONS=--max-old-space-size=768
       # Server-only GitHub credential for the cached contribution calendar.
-      - GITHUB_TOKEN=${GITHUB_TOKEN}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      - GITHUB_CONTRIBUTIONS_CACHE_FILE=/var/cache/vedanta-systems/calendar/contributions.json
       # Found Footy — Pattern B: proxy the Go read API (reshaped to the legacy
       # frontend shape in src/server/routes/found-footy.ts).
       - FOUND_FOOTY_API_URL=http://found-footy-dev-api:8081
@@ -52,6 +53,7 @@ services:
       - BTOP_NODES=luv,joi
     volumes:
       - .:/app
+      - calendar:/var/cache/vedanta-systems/calendar
     command: sh -c "npm install && npx tsx watch src/server/index.ts"
     restart: unless-stopped
     mem_limit: 1g
@@ -79,3 +81,6 @@ networks:
   proxy:
     name: proxy
     external: true
+
+volumes:
+  calendar: {}

@@ -20,8 +20,6 @@ for (const [name, engine, options] of [
     page.on('pageerror', err => errors.push(err.message))
     page.on('response', res => {
       const path = new URL(res.url()).pathname
-      // The trial deliberately has no calendar credential or GitHub egress.
-      if (path === '/api/github/contributions' && res.status() === 503) return
       if (res.status() >= 400) errors.push(path + ' HTTP ' + res.status())
     })
     // Observe native SSE messages. WebKit may not report a response
@@ -50,9 +48,32 @@ for (const [name, engine, options] of [
     })
     const button = name => page.getByRole('button', { name })
     const listing = async count => assert.equal(await page.locator('.portal-content button').count(), count)
+    const calendar = origin + '/api/github/contributions'
+    const graph = page.getByRole('link', { name: 'GitHub contributions for vedantadhobley' })
+    const first = page.waitForResponse(calendar)
     await page.goto(origin)
+    const initial = await first
+    assert.equal(initial.status(), 200)
+    assert.equal(initial.headers()['x-contributions-cache'], 'empty')
+    assert.deepEqual(await initial.json(), { username: 'vedantadhobley', fetchedAt: null, contributions: [] })
     await button(/^workspace\//).waitFor()
     await listing(1)
+    assert.equal(await page.locator('.contribution-content').count(), 0)
+    assert.doesNotMatch(await page.locator('body').innerText(), /failed to fetch github/i)
+    // Simulate recovery then loss of the optional calendar only.
+    const wake = async json => {
+      await page.route(calendar, route => route.fulfill({ json }), { times: 1 })
+      const response = page.waitForResponse(calendar)
+      await page.evaluate(() => window.dispatchEvent(new Event('online')))
+      await (await response).finished()
+    }
+    await wake({
+      username: 'vedantadhobley',
+      fetchedAt: '2026-12-29T00:00:00.000Z',
+      contributions: [{ date: '2026-12-29', count: 1, level: 'FIRST_QUARTILE' }],
+    })
+    await graph.waitFor()
+    await wake(await initial.json())
     await button(/^workspace\//).click()
     await button(/^found-footy\//).waitFor()
     await listing(2)
@@ -66,6 +87,7 @@ for (const [name, engine, options] of [
     await button(/Rehearsal Cup/).waitFor()
     await page.getByText('online', { exact: true }).first().waitFor()
     assert.equal(new URL(page.url()).pathname, '/workspace/found-footy')
+    assert.equal(await graph.count(), 1)
     assert.deepEqual(errors, [])
     for (const path of ['/api/spin-cycle/health', '/api/long-exposure/latest', '/api/btop/nodes',
       '/api/btop-luv/health', '/api/found-footy/refresh/', '/api/found-footy/og', '/photos/', '/old.pdf']) {

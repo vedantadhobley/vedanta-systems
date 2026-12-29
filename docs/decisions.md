@@ -239,3 +239,13 @@ A leftover credential must never enable a retired service. Preserve
 the dormant source and historical data separately. Keep monitoring
 private. The same-origin Found Footy URL prevents a development or
 rehearsal browser from crossing into production.
+
+## 2026-12-29 — make contributions optional across restarts
+
+The portal and Found Footy must work when GitHub is unreachable or
+the credential expires. The [calendar route](./architecture.md#portal-owned-external-data--github-contributions)
+owns freshness. Each API instance saves one validated public projection,
+serves old data while it refreshes on demand and returns an empty result
+on a cold failure. Both online and offline deployments use the same
+images. Cache loss affects only the graph. The portal needs no additional
+worker, schedule or database for this feature.

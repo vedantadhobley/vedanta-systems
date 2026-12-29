@@ -74,7 +74,8 @@ workspace's documented naming exception.
 - New routes get route-owned providers and lazy surfaces. Do not add global
   providers or share a connection framework without a concrete requirement.
 - GitHub contributions use the fixed-user server route and server-only
-  `GITHUB_TOKEN`. Never put a secret in `VITE_*` config.
+  `GITHUB_TOKEN_FILE` on joi or `GITHUB_TOKEN` in development. Never put
+  a secret in `VITE_*` config.
 - Write/refresh/trigger routes require authorization or an internal network
   boundary in Express and blocking of their full public path family in nginx.
   Exact nginx locations alone do not cover Express trailing-slash variants.

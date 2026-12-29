@@ -4,6 +4,7 @@ import cors from 'cors'
 // Import project routes
 import { createFoundFootyRouter } from './routes/found-footy'
 import { createGitHubRouter } from './routes/github'
+import { githubToken } from './routes/github-token'
 import { createBtopRouter } from './routes/btop'
 
 const app = express()
@@ -27,8 +28,9 @@ const foundFootyConfig = {
 // GitHub contribution calendar. The token stays in this API process; the
 // browser receives only the public date/count/level projection.
 const githubConfig = {
-  token: process.env.GITHUB_TOKEN || '',
+  token: githubToken(process.env),
   username: 'vedantadhobley',
+  cacheFile: process.env.GITHUB_CONTRIBUTIONS_CACHE_FILE,
 }
 
 const btopConfig = {
@@ -55,7 +57,7 @@ if (!foundFootyConfig.apiUrl) {
 }
 
 if (!githubConfig.token) {
-  console.warn('⚠️  GITHUB_TOKEN not set — contribution graph route will return 503')
+  console.warn('[github] Refresh disabled. Serving saved contributions if available.')
 }
 
 // ============ MOUNT PROJECT ROUTES ============
