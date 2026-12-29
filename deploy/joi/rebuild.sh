@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Rebuild the isolated candidate from its two recorded commits, without a checkout mount.
+# Rebuild the isolated candidate from its recorded source commit, without a checkout mount.
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/../.."
 [[ $# == 1 && $1 == /* && ! -e $1 ]] || { echo 'Supply one new absolute output path.' >&2; exit 2; }
 out=$1
 [[ -z ${DOCKER_HOST:-} && $(docker context show) == default ]]
-web=9cdaa62aa4e8b29560aaa75bcd0b232e28f1e444
-api=b288cee568ca28e4ad194e9f25a0b80617935aa3
+web=a5adbb84b4af95c994f924ac9df1d6df2a5b237f
+api=$web
 deps=vedanta-systems-api:125e641fc1bf4e8584f9da74a9821eb89475c366
 image_id() { docker image inspect --format '{{.Id}}' "$1"; }
 [[ $(image_id "$deps") == sha256:3360e1c6776cdde2773510d5800a652c7d24cc5db012c5736959076d8e40f502 ]]
@@ -56,7 +56,7 @@ check_files() {
   [[ $actual == "$expected" ]] || { echo "Unexpected application contents in $image" >&2; exit 1; }
 }
 check_files "$(cat frontend-id)" 'cd /app; find dist -type f -exec sha256sum {} +; sha256sum /etc/nginx/conf.d/default.conf | sed "s|  /etc/nginx/conf.d/default.conf$|  nginx.conf|"' \
-   7f394c9334e1043c1434b6f817279a7d450e4f48a71aa62cd25a1c9d0b1c7eff
+   49661164f5a2e2380b969f7c624ea6287198ca6eac6ffc720d35707cb5d101bd
 check_files "$(cat api-id)" 'cd /app; find src package.json package-lock.json -type f -exec sha256sum {} +' \
-   bdcc2a8eace119e4331f46f51ad9bbb523cd8c4796acc3b3ae4837e1eb77ae53
+   0793ff03ac30df718c7c7a218f7b4eaa7a11058c1addfb0887cade927001d720
 printf 'Verified application files. Frontend %s, API %s\n' "$(cat frontend-id)" "$(cat api-id)"

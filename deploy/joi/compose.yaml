@@ -1,7 +1,7 @@
 # Isolated rehearsal. Control supplies the project, internal subnets and synthetic data stack.
 services:
   frontend:
-    image: sha256:d183e353530c32a9d8dbe342c507bfba9989e7525b51e0e0c7a673f27bee4154
+    image: sha256:e317dac5961aed4dc3b1df2b43587b25b9226e5437b4807a3d5bdf090e01d929
     pull_policy: never
     restart: "no"
     mem_limit: 256m
@@ -23,7 +23,7 @@ services:
       timeout: 5s
 
   api:
-    image: sha256:eb1854b04e7f529c7014d2133de9b0405d21d97d7fbfed0a8dd001c2a45b251b
+    image: sha256:02e069b3a883395cee898d1242aa635f64ee22d71eb9c38572cf6f27aa31e5cd
     pull_policy: never
     restart: "no"
     mem_limit: 512m

@@ -16,18 +16,21 @@ and rollback. This file alone cannot replace the public deployment.
 The static build uses `/api/found-footy` on the current origin. Keep
 `/api/health` internal. Only the application health checks and test
 clients need it. The browser calls the same-origin contribution route.
-With no token or Internet egress the trial returns 503 and the masthead
-shows an error. Check the server-only calendar credential and authorized
-outbound path before public promotion. Project README links also depend
-on external access from the browser.
+The [calendar route](../../docs/architecture.md#portal-owned-external-data--github-contributions)
+returns an empty result when no cache or credential exists. The graph
+stays hidden. Control supplies a writable, per-instance cache directory
+and optionally a read-only token file and API outbound network.
+Mount the directory so that a same-directory rename survives replacement.
+The frontend receives neither mount. Keep both out of release archives.
+Project README links still depend on external access from the browser.
 
 ## Release and recovery
 
-Start at the production source `125e641`. The scoped frontend `9cdaa62`
-applies the route removal from `d532f9b` and keeps the existing private
-monitor guard. The API `b288cee` drops both database routers even when old
-settings exist. No working copy from the exploration branch enters either
-image. The [declaration](./compose.yaml) records both exact image IDs.
+The production base `125e641` includes the private monitor guard.
+The candidate removed the two retired integrations in `9cdaa62` and
+`b288cee`. Both images now use `a5adbb8` with the resilient calendar.
+No working copy from the exploration branch enters either image.
+The [declaration](./compose.yaml) records both exact image IDs.
 Retain those images as private archives and verify their IDs after load.
 
 To reproduce the application files on Linux x86-64, run
@@ -55,7 +58,13 @@ bridge using the existing browser test image with a 1 GiB cap, two CPUs,
 only. The test uses real fixture reads and a native event stream. On a
 bridge without a default route, WebKit reports the device offline. The
 test supplies the connectivity hint and observes actual SSE messages.
-No HTTP response or stream message is mocked.
+Both engines must hide the graph on a real empty response. Only the two
+subsequent calendar replies are simulated, to check recovery and retention.
+Football data and the event stream use the live fixture.
+
+Run `node --import tsx --test src/server/routes/github.test.ts` in the
+project test environment to verify concurrent requests, stale reads,
+bounded retries, persistence, bad credentials and write failures.
 
 On December 29, desktop Chromium and mobile-sized WebKit opened Workspace,
 the project and the match without legacy requests. Both received the
