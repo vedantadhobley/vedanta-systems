@@ -15,3 +15,8 @@ coverage/
 .eslintcache
 # Keep any local recovery of the retired collector out of current images.
 btop/
+
+# Keep dormant pages and files out of public releases.
+public/*.pdf
+public/videos/
+public/_redirects
