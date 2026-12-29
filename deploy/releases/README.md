@@ -6,9 +6,9 @@ still running. Verify live state before an operation. Current behavior belongs
 in the [topic documentation](../../docs/README.md); deployment procedure belongs
 in the [infrastructure runbook](../INFRA-NOTES.md).
 
-The [December 29 privacy candidate](./2026-12-29-private-btop.md)
-has passed isolated checks. The last confirmed live revision is
-`0361595` for both services. Development shell changes are excluded.
+The [December 29 monitor removal](./2026-12-29-private-btop.md)
+deployed the frontend and API from `125e641` on luv. Preserve the
+privacy boundary on rollback. Development shell changes are excluded.
 
 - [October 27 — producer-owned dismissal icons](./2026-10-27-dismissal-icons.md) —
   frontend-only stacked second-yellow cards; additive transport preserved.
