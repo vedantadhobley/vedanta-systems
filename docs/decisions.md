@@ -229,3 +229,13 @@ BFF before the compatible frontend; native nullable responses remain gated on
 frontend deployment and old-client handling. No endpoint, NATS or browser
 lifecycle change is needed. The [live-data contract](./found-footy-live-data.md#fixture-contract)
 owns the behavior; the release index owns actual deployment evidence.
+
+## 2026-12-29 — remove the portal's two legacy database integrations
+
+The [joi candidate](../deploy/joi/README.md) keeps Workspace and Found
+Footy. Remove Spin Cycle and Long Exposure from navigation, startup,
+BFF registration, health, database configuration and release inputs.
+A leftover credential must never enable a retired service. Preserve
+the dormant source and historical data separately. Keep monitoring
+private. The same-origin Found Footy URL prevents a development or
+rehearsal browser from crossing into production.

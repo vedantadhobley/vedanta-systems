@@ -1,0 +1,57 @@
+# Isolated rehearsal. Control supplies the project, internal subnets and synthetic data stack.
+services:
+  frontend:
+    image: sha256:d183e353530c32a9d8dbe342c507bfba9989e7525b51e0e0c7a673f27bee4154
+    pull_policy: never
+    restart: "no"
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 128
+    networks:
+      ingress:
+        aliases: [vedanta-systems]
+      portal: {}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/nginx-health"]
+      interval: 30s
+      start_interval: 1s
+      start_period: 30s
+      retries: 3
+      timeout: 5s
+
+  api:
+    image: sha256:eb1854b04e7f529c7014d2133de9b0405d21d97d7fbfed0a8dd001c2a45b251b
+    pull_policy: never
+    restart: "no"
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 128
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=384
+      API_PORT: "3001"
+      FOUND_FOOTY_API_URL: http://found-footy-api:8081
+      NATS_URL: nats://nats:4222
+    networks:
+      portal:
+        # Required by nginx in the selected immutable frontend image.
+        aliases: [vedanta-systems-prod-api]
+      footy: {}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3001/api/health"]
+      interval: 30s
+      start_interval: 1s
+      start_period: 30s
+      retries: 3
+      timeout: 5s
+
+networks:
+  ingress:
+    internal: true
+  portal:
+    internal: true
+  footy:
+    internal: true

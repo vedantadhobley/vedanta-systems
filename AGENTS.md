@@ -1,7 +1,8 @@
 # Vedanta Systems — Agent Context
 
-`vedanta.systems` is the public portal for Found Footy, Spin Cycle,
-Long Exposure, and luv/joi monitoring. This repo owns the React frontend and
+The [joi candidate](./deploy/joi/README.md) serves Workspace and Found Footy.
+Keep the two retired database integrations out of the release. Monitoring
+belongs on the private dev surface. This repo owns the React frontend and
 Express BFF. Workspace ingress, node deployment, and producers have other owners.
 
 Read [the documentation index](./docs/README.md) before searching the docs.
@@ -64,8 +65,8 @@ workspace's documented naming exception.
 - Express entry: `src/server/index.ts`; project routers:
   `src/server/routes/`. Route composition: `src/App.tsx`.
 - New project integrations use Pattern B: HTTP to the project's own API.
-  Do not add direct database peers. Spin Cycle and Long Exposure retain
-  documented Pattern-A debt until their owning migrations.
+  Do not add direct database peers. Keep the dormant project code separate
+  from the active bundle and BFF.
 - Found Footy owns football meaning. The BFF preserves its public projection
   and handles transport/recovery; React owns display, timezone grouping,
   explicit-field sorting, disclosure, and browser lifecycle. Use the topic
@@ -88,8 +89,8 @@ workspace's documented naming exception.
 Btop C++ hardware/public-display changes belong in
 `~/workspace/btop/vedanta-profiles`. Control owns exporter packaging,
 private HTTP/SSE collection, Core NATS publication, and node deployment.
-This repo owns only the BFF and browser. Both environments consume the same
-node feeds; there is no per-environment exporter or direct node-to-browser path.
+This repo owns only the BFF and browser. Production must never subscribe
+to btop or expose any of its inventory, health or stream endpoints.
 
 The retired embedded `btop/` source is archived; do not restore it as a build
 input. Preserve Control's live bind-mounted worktree until its owning migration.

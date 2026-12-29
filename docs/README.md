@@ -8,6 +8,7 @@ deployment evidence and rollback. Dated audits/archives describe their recorded
 time, not current status. Link to an owner instead of copying its rules into
 another status summary.
 
+- [Isolated joi release](../deploy/joi/README.md) — paired images, private networks, offline rebuild and browser checks.
 - [Architecture](./architecture.md) — request paths, service boundaries,
   networks, and project integration patterns.
 - [btop integration](./btop.md) — legacy and target deployment, private

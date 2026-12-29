@@ -9,6 +9,12 @@ For naming + cross-project conventions across the workspace, see
 
 ## Request paths
 
+### Isolated joi candidate
+
+The [paired release](../deploy/joi/README.md) uses three private networks
+and the existing nginx-to-Express alias. Control supplies the separate
+public Caddy instance. This branch does not activate a tunnel.
+
 ### Prod — public
 
 ```
@@ -21,7 +27,7 @@ browser
         ├─ /            and /assets/*   → /app/dist (Vite build, static)
         ├─ /api/*                       → vedanta-systems-prod-api:3001 (Express, project-internal network)
         ├─ /api/{found-footy,spin-cycle}/refresh[/...] → return 404
-        ├─ /api/btop-{luv,joi}, .../    → return 404 (only /stream + /health exposed; standalone viewer not public)
+        ├─ /api/btop and aliases        → return 404 (including stream and health)
         └─ User-Agent matches crawler   → error_page 418 → Express /api/found-footy/og (dynamic OG meta tags)
 ```
 
@@ -52,9 +58,9 @@ port that didn't exist; fixed in commit `62ba907`).
 
 ## Frontend runtime
 
-The SPA statically imports the project browsers. Found Footy's provider is
-route-owned; Spin Cycle's provider still sits above the router and can fetch
-while another route is visible. Remaining lazy-loading/provider work belongs
+The candidate exposes Workspace, the project page and Found Footy.
+Found Footy's provider is route-owned. Retired applications have no
+provider or navigation entry. Remaining lazy-loading/provider work belongs
 in the [frontend re-foundation plan](./plans/frontend-refoundation.md).
 
 Found Footy's [live-data contract](./found-footy-live-data.md) owns snapshots,
@@ -66,7 +72,7 @@ dialog are not. The [active TODO](./todo.md) tracks remaining work and acceptanc
 ### Cross-project — the data plane
 
 Express on `vedanta-systems-{env}-api` reaches other projects over the
-`luv-{env}` shared docker network. Two shapes coexist:
+`luv-{env}` shared docker network on luv.
 
 **Pattern B (HTTP) — found-footy**, both environments:
 
@@ -76,21 +82,9 @@ Express on `vedanta-systems-{env}-api` reaches other projects over the
 | `vs-{env}-api` | `nats:4222` | live-feed bridge — subscribes `found-footy.<env>.>`, fans to SSE |
 | `vs-{env}-api` | `garage:3900` | video/download — follows the Go API's 302 to a presigned Garage URL and re-streams the bytes (Garage isn't browser-reachable) |
 
-**Pattern A (direct DB) — the remaining projects**, until each grows its
-own API:
-
-| Caller | Callee | Network |
-|---|---|---|
-| `vs-{env}-api` | `spin-cycle-{env}-postgres` | `luv-{env}` |
-| `vs-{env}-api` | `long-exposure-{env}-postgres` | `luv-{env}` |
-
-Pattern B is the target for all of them; migration is tracked per project
-in `docs/todo.md`.
-
-Found Footy has no direct MongoDB/MinIO peer. Long Exposure retains direct
-Postgres access until its own API exists; Spin Cycle's HTTP-proxy migration is
-deferred to its next data-surface change. Legal Tender is not surfaced and must
-use Pattern B when it lands.
+The joi candidate has no direct database clients for Spin Cycle or
+Long Exposure. Their historical project source and storage stay intact.
+Never use the pre-migration live environment as a list of required peers.
 
 ### Portal-owned external data — GitHub contributions
 
@@ -113,7 +107,7 @@ Vite substitutes those values into the public browser bundle.
 
 ### btop — native collection through Control and NATS
 
-Both production and dev use `src/server/routes/btop.ts`. This repo has no
+Only private dev uses `src/server/routes/btop.ts`. This repo has no
 collector service, host-port binding, or host-gateway proxy.
 
 ```text
@@ -130,7 +124,7 @@ connection. Each node's owning Control relay handles publication; the luv
 path uses a private Unix socket rather than TCP. See the
 [btop integration contract](./btop.md).
 
-The explicit `BTOP_NODES` allowlist bounds inventory at both public routing
+The explicit `BTOP_NODES` allowlist bounds inventory at private routing
 and NATS ingest. Publications cannot allocate an unconfigured node. Offline
 entries remain visible for configured, powered-down nodes. This is inventory
 control, not publisher authentication; credential preparation and its deferred
@@ -172,7 +166,7 @@ only frontend in the workspace.
 | Caddy public host | `~/workspace/proxy/caddy/caddy.d/public.caddy` | Edge-scheme redirect, baseline response headers, then the `vedanta.systems` frontend |
 | Caddy dev tailnet hosts | `~/workspace/proxy/caddy/caddy.d/vedanta-systems.caddy` | `vedanta-systems-dev.<base-domain>` + `vedanta-systems-dev-api.<base-domain>` |
 | In-container nginx | `nginx.conf` | Crawler routing, internal webhook 404s, SSE/range handling |
-| Express + project routers | `src/server/index.ts`, `src/server/routes/<project>.ts` | Per-project routers (found-footy Pattern B; spin-cycle/long-exposure Pattern A) and the NATS-backed btop router in both environments |
+| Express + project routers | `src/server/index.ts`, `src/server/routes/<project>.ts` | Found Footy HTTP and live feed, private dev monitoring only |
 | GitHub contribution BFF | `src/server/routes/github.ts` | Fixed-user GraphQL projection; server-only token; 15-minute cache |
 | Vite dev proxy | `vite.config.ts` | `/api/*` → `vedanta-systems-dev-api:3001` |
 | OG card renderer | `src/server/og-card.ts` + `src/server/routes/found-footy.ts` | Runs in the existing API container; shares retained-target lookup with GUI links and includes video metadata only for available media. nginx blocks the public `/api/found-footy/og` path and routes crawlers internally. |
