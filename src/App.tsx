@@ -35,7 +35,7 @@ const projectGithubLinks: Record<string, string> = {
 const projectDescriptions: Record<string, { name: string; blurb: string }> = {
   '~/workspace/vedanta-systems': {
     name: 'vedanta-systems',
-    blurb: 'System monitoring dashboard and project hub. Displays real-time btop metrics, service status, and hosted project interfaces.'
+    blurb: 'Project hub for vedanta.systems. Browse the source and read the project documentation.'
   },
   '~/workspace/found-footy': {
     name: 'found-footy',
@@ -190,14 +190,18 @@ function DirectoryListing() {
             <AboutContent />
           )}
 
-          {/* Vedanta Systems - btop system monitor */}
+          {/* Vedanta Systems */}
           {fsPath === '~/workspace/vedanta-systems' && (
             <>
               <ProjectStatus
                 githubUrl={projectGithubLinks[fsPath]}
               />
-              <BtopMonitor className="mt-4" label="luv" apiPrefix="/api/btop/luv" />
-              <BtopMonitor className="mt-4" label="joi" apiPrefix="/api/btop/joi" />
+              {import.meta.env.DEV && (
+                <>
+                  <BtopMonitor className="mt-4" label="luv" apiPrefix="/api/btop/luv" />
+                  <BtopMonitor className="mt-4" label="joi" apiPrefix="/api/btop/joi" />
+                </>
+              )}
             </>
           )}
 
