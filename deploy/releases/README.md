@@ -6,10 +6,9 @@ still running. Verify live state before an operation. Current behavior belongs
 in the [topic documentation](../../docs/README.md); deployment procedure belongs
 in the [infrastructure runbook](../INFRA-NOTES.md).
 
-The latest recorded frontend and BFF deployments both use source `0361595`:
-[November 17 frontend](./2026-11-17-nullable-frontend.md) and its preceding
-[BFF stage](./2026-11-17-nullable-bff.md). Old-client handling and native producer
-enablement remain separate gates. Development shell changes are excluded.
+The [December 29 privacy candidate](./2026-12-29-private-btop.md)
+has passed isolated checks. The last confirmed live revision is
+`0361595` for both services. Development shell changes are excluded.
 
 - [November 17 — matching nullable-event frontend](./2026-11-17-nullable-frontend.md) —
   scoped frontend rollout, public browser acceptance and rollback compatibility.

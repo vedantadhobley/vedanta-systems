@@ -229,3 +229,12 @@ BFF before the compatible frontend; native nullable responses remain gated on
 frontend deployment and old-client handling. No endpoint, NATS or browser
 lifecycle change is needed. The [live-data contract](./found-footy-live-data.md#fixture-contract)
 owns the behavior; the release index owns actual deployment evidence.
+
+## 2026-12-29 · Keep hardware monitoring private
+
+Public readers need access to Found Footy. Only the operator needs live
+hardware data. Keep the existing private development viewer during the
+move. [Exclude monitoring](./btop.md#publication-boundary) from the public
+build, production API and nginx routing. This covers cached clients and
+protects against an accidental inventory setting. Retain the shared
+exporters, relays and Found Footy event delivery.
