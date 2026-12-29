@@ -1,12 +1,26 @@
 # btop Integration
 
-Real-time system monitor displayed on vedanta.systems using a public-display
-btop build, a terminal-frame encoder, the Express BFF, and CSS Grid rendering.
+## Publication boundary
+
+Reserve hardware monitoring for the operator. Use the [existing dev viewer](./btop-browser-acceptance.md#private-phone-preview)
+during migration. The public project page retains the README and repository
+links. Vite removes the monitor components from production JavaScript.
+nginx returns 404 for the current and legacy monitor API paths. Express
+only creates a monitor subscriber and serves diagnostics with an explicit
+development environment and a nonempty `BTOP_NODES` list. It mounts the
+viewer API before public CORS middleware. Found Footy keeps its own subscription.
+
+Run the [denial check](../tests/check-btop-private.mjs) with Node against both
+the candidate nginx origin and the Express origin. Pass the origin URL as
+the first argument. Check the public host again after deployment or rollback.
+Keep the public bundle free of monitor requests, verify existing streams
+disconnect and check both dev tiles. Keep the denial in place during recovery.
+See the [release records](../deploy/releases/README.md) for deployed versions.
 
 ## Current deployment
 
-Production and dev at `/workspace/vedanta-systems` now point both tiles
-at `/api/btop/{luv,joi}`, backed by native exporters on each node and their
+Dev tiles at `/workspace/vedanta-systems` point to
+`/api/btop/{luv,joi}`, backed by native exporters on each node and their
 Control-owned relays on luv through workspace NATS. Joi's separate Docker
 project is activated by NixOS; its private listener admits only luv. Layout
 and colors are unchanged. All legacy collectors, their Compose declarations,
@@ -36,7 +50,7 @@ NATS frames. Control planes own node lifecycle, but do not use btop health as
 workload readiness. Exporters never connect to NATS or the frontend.
 
 `src/server/routes/btop.ts` subscribes to the NATS subjects and exposes
-`/api/btop/{node}/{health,stream}` in both environments. Old host-port routes
+`/api/btop/{node}/{health,stream}` in development. Old host-port routes
 return 404; there is no compatibility proxy or automatic legacy fallback.
 `BTOP_NODES` is the complete allowed inventory, including powered-off nodes.
 Neither NATS publications nor SSE subscriptions can create an unconfigured
@@ -105,7 +119,7 @@ remain in a verified private archive. It is not a current build input.
 
 Control release `2026-09-10.4` uses exporter source `723d5ce`, the unchanged
 relay from `4cf9509`, and btop `4aca040` with immutable registry digests.
-It serves dev and production through the workspace broker. The
+The September release served both environments through the workspace broker. The
 [capture-delay rollout](./btop-recovery.md#capture-delay-rollout--deployed-2026-09-10)
 replaced only the exporters. Candidate `.1` was superseded because its
 unregistered theme path silently selected btop's default colors; `.2` fixed
@@ -136,7 +150,7 @@ The [browser acceptance harness](./btop-browser-acceptance.md) passes in
 Chromium and mobile-sized WebKit against the pulled artifacts. It also found
 and fixed stale live indicators and unreliable offline-heuristic gating.
 The monitor now proves freshness from frames and requires a full frame after
-resume. Public HTTPS full/delta and reconnection checks pass. The complete
+resume. The September public release passed full/delta and reconnection checks. The complete
 physical-iPhone matrix remains a follow-up accepted by the user, not a reason
 to retain unused production collectors.
 
@@ -250,7 +264,7 @@ Frame N: FULL     → fallback when more than 50% of cells changed
 The node exporter exposes its parsed full/delta stream over private HTTP/SSE. The
 owning control plane opens that connection, validates and reconstructs the
 terminal, then publishes one canonical NATS stream per node. Delta calculation
-no longer happens independently for every public browser connection.
+no longer happens independently for every browser connection.
 
 - Subject: `btop.<node>.frame`. btop is an environment-less infrastructure
   singleton; the node token is the routing dimension.
@@ -360,7 +374,7 @@ internal Docker network. No compute-network NATS listener is required.
 | `BTOP_NATS_URL` | Optional btop-specific broker URL; falls back to `NATS_URL` | shared workspace broker |
 | `NATS_CREDS_FILE` | Server-only credential file shared by both BFF bridges | unset until coordinated account cutover |
 | `BTOP_NATS_CREDS` | Optional btop-specific subscriber credential override | falls back to `NATS_CREDS_FILE` |
-| `BTOP_NODES` | Comma-separated desired node inventory, including nodes that may be powered off | set to `luv,joi` in current Compose files |
+| `BTOP_NODES` | Comma-separated desired node inventory, including nodes that may be powered off | set to `luv,joi` in dev Compose only |
 
 When authentication is activated, control-plane credentials may publish only
 their owned subjects: luv gets
@@ -463,7 +477,7 @@ eventSource.onmessage = (event) => {
 
 `BtopMonitor` opens `${apiPrefix}/stream`. Current source selects
 `/api/btop/{luv,joi}` for both NATS-backed tiles.
-Both deployed bundles use these routes, which serve reconstructed NATS frames.
+The dev viewer uses these routes, which serve reconstructed NATS frames.
 
 ## Source, profile, and GPU limitation
 
@@ -483,7 +497,5 @@ login-session or SSH-agent dependency for monitoring.
 
 The exporter does not depend on Express to capture or encode btop. Its owning
 control plane is the only cross-node consumer and the only NATS publisher. The
-public browser depends on the Express BFF for same-origin SSE and never
-connects to NATS, a control plane, or a node directly. Prometheus remains the
-owner of historical host and GPU metrics; btop is a transient interactive
-instrument.
+private viewer depends on the Express BFF for same-origin SSE and never
+connects to NATS, a control plane, or a node directly. The viewer shows live frames without a history store.

@@ -56,3 +56,12 @@ re-arms automatic entry. Preserve playback, media identity and navigation.
 The [media guide](./found-footy-media.md#viewport-bounded-player-sourcedev) owns
 the source/dev behavior. Motion sensors and overriding OS rotation lock are not
 part of this slice; deployment and physical-phone acceptance remain separate.
+
+## 2026-12-29 · Keep hardware monitoring private
+
+Public readers need access to Found Footy. Only the operator needs live
+hardware data. Keep the existing private development viewer during the
+move. [Exclude monitoring](./btop.md#publication-boundary) from the public
+build, production API and nginx routing. This covers cached clients and
+protects against an accidental inventory setting. Retain the shared
+exporters, relays and Found Footy event delivery.

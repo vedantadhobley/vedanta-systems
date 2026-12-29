@@ -22,7 +22,7 @@ luv and joi frames from the permanent Control exporters and relays.
   while the BFF remains reachable, as noted in the
   [browser API documentation](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/onLine).
 
-These changes are active in dev and production. Health endpoints
+The viewer is available in dev only. Health endpoints
 remain available for operations; the browser no longer polls them.
 
 ## Private phone preview

@@ -1,7 +1,7 @@
 # Vedanta Systems — Agent Context
 
-`vedanta.systems` is the public portal for Workspace, Found Footy, and luv/joi
-monitoring under vedanta-systems. This repo owns the React frontend and Express
+`vedanta.systems` is the public portal for Workspace and Found Footy.
+Keep hardware monitoring private. This repo owns the React frontend and Express
 BFF. Workspace ingress, node deployment, and producers have other owners.
 About/resume, Spin Cycle, and Long Exposure are outside the supported frontend
 scope. Their dormant source, backend integrations, and data remain intact;
@@ -102,8 +102,9 @@ workspace's documented naming exception.
 Btop C++ hardware/public-display changes belong in
 `~/workspace/btop/vedanta-profiles`. Control owns exporter packaging,
 private HTTP/SSE collection, Core NATS publication, and node deployment.
-This repo owns only the BFF and browser. Both environments consume the same
-node feeds; there is no per-environment exporter or direct node-to-browser path.
+This repo owns only the BFF and browser. Keep the viewer and NATS subscription
+on the private dev surface only. Preserve the production nginx denial and
+[check both layers](./docs/btop.md#publication-boundary) before release.
 
 The retired embedded `btop/` source is archived; do not restore it as a build
 input. Preserve Control's live bind-mounted worktree until its owning migration.

@@ -6,10 +6,9 @@ still running. Verify live state before an operation. Current behavior belongs
 in the [topic documentation](../../docs/README.md); deployment procedure belongs
 in the [infrastructure runbook](../INFRA-NOTES.md).
 
-The latest recorded frontend deployment is
-[dismissal icons, October 27](./2026-10-27-dismissal-icons.md), source `c0a3cc3`.
-The BFF remains on [October 18](./2026-10-18-goal-score-layout.md), source
-`9fec751`. Development shell changes are not part of these releases.
+The [December 29 privacy candidate](./2026-12-29-private-btop.md)
+has passed isolated checks. The last confirmed live revision is
+`0361595` for both services. Development shell changes are excluded.
 
 - [October 27 — producer-owned dismissal icons](./2026-10-27-dismissal-icons.md) —
   frontend-only stacked second-yellow cards; additive transport preserved.

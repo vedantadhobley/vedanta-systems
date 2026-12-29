@@ -21,7 +21,7 @@ browser
         ├─ /            and /assets/*   → /app/dist (Vite build, static)
         ├─ /api/*                       → vedanta-systems-prod-api:3001 (Express, project-internal network)
         ├─ /api/{found-footy,spin-cycle}/refresh[/...] → return 404
-        ├─ /api/btop-{luv,joi}, .../    → return 404 (only /stream + /health exposed; standalone viewer not public)
+        ├─ /api/btop and /api/btop-*   → return 404 including discovery, health and streams
         └─ User-Agent matches crawler   → error_page 418 → Express /api/found-footy/og (dynamic OG meta tags)
 ```
 
@@ -70,7 +70,7 @@ than rendering a removed surface or preserving a dead history entry.
 
 The SPA lazy-loads its supported surfaces through `src/routes/found-footy.tsx`
 and `src/routes/vedanta-systems.tsx`. Found Footy's provider and URL adapter load
-with its browser. The btop route loads both monitors. Home/Workspace do not
+with its browser. The project page loads both monitors only in dev. Home/Workspace do not
 import either route or the project-description Markdown/diagram renderer.
 Spin Cycle's global provider is no longer mounted,
 so it cannot start requests while a supported route is visible. The neutral
@@ -142,7 +142,7 @@ Vite substitutes those values into the public browser bundle.
 
 ### btop — native collection through Control and NATS
 
-Both production and dev use `src/server/routes/btop.ts`. This repo has no
+Only the dev API uses `src/server/routes/btop.ts`. This repo has no
 collector service, host-port binding, or host-gateway proxy.
 
 ```text
@@ -159,7 +159,7 @@ connection. Each node's owning Control relay handles publication; the luv
 path uses a private Unix socket rather than TCP. See the
 [btop integration contract](./btop.md).
 
-The explicit `BTOP_NODES` allowlist bounds inventory at both public routing
+The explicit `BTOP_NODES` allowlist bounds inventory at both dev routing
 and NATS ingest. Publications cannot allocate an unconfigured node. Offline
 entries remain visible for configured, powered-down nodes. This is inventory
 control, not publisher authentication; credential preparation and its deferred
@@ -201,7 +201,7 @@ only frontend in the workspace.
 | Caddy public host | `~/workspace/proxy/caddy/caddy.d/public.caddy` | Edge-scheme redirect, baseline response headers, then the `vedanta.systems` frontend |
 | Caddy dev tailnet hosts | `~/workspace/proxy/caddy/caddy.d/vedanta-systems.caddy` | `vedanta-systems-dev.<base-domain>` + `vedanta-systems-dev-api.<base-domain>` |
 | In-container nginx | `nginx.conf` | Crawler routing, internal webhook 404s, SSE/range handling |
-| Express + project routers | `src/server/index.ts`, `src/server/routes/<project>.ts` | Per-project routers (found-footy Pattern B; spin-cycle/long-exposure Pattern A) and the NATS-backed btop router in both environments |
+| Express + project routers | `src/server/index.ts`, `src/server/routes/<project>.ts` | Per-project routers (found-footy Pattern B; spin-cycle/long-exposure Pattern A) and the private dev btop router |
 | GitHub contribution BFF | `src/server/routes/github.ts` | Fixed-user GraphQL projection; server-only token; 15-minute cache |
 | Vite dev proxy | `vite.config.ts` | `/api/*` → `vedanta-systems-dev-api:3001` |
 | OG card renderer | `src/server/og-card.ts` + `src/server/routes/found-footy.ts` | Runs in the existing API container; shares retained-target lookup with GUI links and includes video metadata only for available media. nginx blocks the public `/api/found-footy/og` path and routes crawlers internally. |
