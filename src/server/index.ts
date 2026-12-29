@@ -9,8 +9,6 @@ import { createGitHubRouter } from './routes/github'
 import { createBtopRouter } from './routes/btop'
 
 const app = express()
-app.use(cors())
-app.use(express.json())
 
 const PORT = process.env.API_PORT || 3001
 const isDev = process.env.NODE_ENV !== 'production'
@@ -53,6 +51,15 @@ const btopConfig = {
     .map((node) => node.trim())
     .filter(Boolean),
 }
+
+// Constructing the router starts a NATS subscriber. Opt in only on the
+// private development server, before the public API's CORS middleware.
+const showMonitors = process.env.NODE_ENV === 'development' && btopConfig.nodes.length > 0
+if (showMonitors) {
+  app.use('/api/btop', createBtopRouter(btopConfig))
+}
+app.use(cors())
+app.use(express.json())
 
 // Validate Found Footy config
 if (!foundFootyConfig.apiUrl) {
@@ -98,11 +105,6 @@ if (longExposureConfig.postgresUri) {
 // GitHub contribution calendar — fixed user, read-only, cached server-side.
 app.use('/api/github', createGitHubRouter(githubConfig))
 
-// Multi-node btop. Node-local exporters expose private HTTP/SSE;
-// owning control planes publish canonical full/delta frames to NATS. This
-// bridge reconstructs each allowlisted node and fans it to browser SSE.
-app.use('/api/btop', createBtopRouter(btopConfig))
-
 // ============ GLOBAL ROUTES ============
 
 // Global health check - returns status of all projects
@@ -115,9 +117,11 @@ app.get('/api/health', (_req, res) => {
       'found-footy': '/api/found-footy/health',
       'spin-cycle': '/api/spin-cycle/health',
       'github-contributions': '/api/github/contributions',
-      'btop-luv': '/api/btop/luv/health',
-      'btop-joi': '/api/btop/joi/health',
-      'btop-nodes': '/api/btop/nodes',
+      ...(showMonitors && {
+        'btop-luv': '/api/btop/luv/health',
+        'btop-joi': '/api/btop/joi/health',
+        'btop-nodes': '/api/btop/nodes',
+      }),
     }
   })
 })
@@ -132,5 +136,5 @@ app.listen(PORT, () => {
   console.log(`   /api/found-footy/* - Found Footy endpoints`)
   console.log(`   /api/spin-cycle/* - Spin Cycle endpoints`)
   console.log(`   /api/github/contributions - Cached GitHub contribution calendar`)
-  console.log(`   /api/btop/:node/* - NATS-backed multi-node system monitors`)
+  if (showMonitors) console.log(`   /api/btop/:node/* - NATS-backed multi-node system monitors`)
 })

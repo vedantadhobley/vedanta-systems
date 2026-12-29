@@ -16,7 +16,7 @@ const VedantaSystemsRoute = lazy(() => import('@/routes/vedanta-systems'))
 const projectDescriptions: Record<string, { name: string; blurb: string }> = {
   '~/workspace/vedanta-systems': {
     name: 'vedanta-systems',
-    blurb: 'System monitoring dashboard and project hub. Displays real-time btop metrics, service status, and hosted project interfaces.'
+    blurb: 'Project hub for vedanta.systems. Browse the source and read the project documentation.'
   },
   '~/workspace/found-footy': {
     name: 'found-footy',
@@ -128,9 +128,9 @@ function DirectoryListing() {
             </Suspense>
           )}
 
-          {/* Vedanta Systems - btop system monitor */}
+          {/* Vedanta Systems */}
           {fsPath === '~/workspace/vedanta-systems' && (
-            <Suspense fallback={<div role="status" className="font-mono text-corpo-text/50">Loading system monitors...</div>}>
+            <Suspense fallback={<div role="status" className="font-mono text-corpo-text/50">Loading project...</div>}>
               <VedantaSystemsRoute />
             </Suspense>
           )}
