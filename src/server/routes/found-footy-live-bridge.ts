@@ -5,9 +5,23 @@ import type { FootyDiagnostic } from '../../lib/found-footy-diagnostics'
 
 export type FoundFootyLiveTopic = 'fixture_status' | 'fixture_update' | 'event_update'
 
-export function foundFootyLiveTopic(subject: string): FoundFootyLiveTopic | null {
-  const match = /^found-footy\.(dev|prod)\.(fixture\.status|fixture\.update|event\.update)$/.exec(subject)
-  return match ? match[2].replace('.', '_') as FoundFootyLiveTopic : null
+// Both host-local brokers use the same subjects. Check the producer stamp
+// before touching a fixture batch, reading REST or broadcasting to browsers.
+export function foundFootyLiveTopic(
+  subject: string,
+  envelope: { source?: unknown; subject?: unknown; version?: unknown; payload?: unknown } | null,
+  env: 'dev' | 'prod',
+): FoundFootyLiveTopic | null {
+  if (envelope?.source !== `found-footy-${env}` || envelope.subject !== subject ||
+    envelope.version !== 1 || !envelope.payload || typeof envelope.payload !== 'object' ||
+    Array.isArray(envelope.payload)) return null
+
+  switch (subject) {
+    case 'found-footy.fixture.status': return 'fixture_status'
+    case 'found-footy.fixture.update': return 'fixture_update'
+    case 'found-footy.event.update': return 'event_update'
+    default: return null
+  }
 }
 
 export function createFixtureUpdateBatcher(

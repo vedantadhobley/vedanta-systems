@@ -65,3 +65,11 @@ move. [Exclude monitoring](./btop.md#publication-boundary) from the public
 build, production API and nginx routing. This covers cached clients and
 protects against an accidental inventory setting. Retain the shared
 exporters, relays and Found Footy event delivery.
+
+## 2026-12-30 — use one Found Footy subject set per host
+
+Separate brokers on luv and joi isolate the two deployments. Subscribe
+once to the [local live feed](./found-footy-live-data.md#message-routing)
+and check the producer stamp and envelope subject. Roll the producer,
+subscriber and broker policy together. Keeping both subject sets active
+would duplicate REST reads and browser updates.

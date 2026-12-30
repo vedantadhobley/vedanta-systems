@@ -13,7 +13,7 @@ follow-up work live in the [active TODO](./todo.md).
 
 ```text
 found-footy workers
-  -> Core NATS found-footy.<env>.*
+  -> Core NATS found-footy.*.*
   -> vedanta-systems BFF
   -> targeted browser SSE
   -> React fixture collection
@@ -125,7 +125,7 @@ mobile-sized WebKit.
 
 ## NATS to SSE mapping
 
-### Account cutover preparation (2026-09-10)
+### Broker access
 
 Both BFF bridges accept the server-only `NATS_CREDS_FILE`. A configured missing
 or malformed file fails closed; it never falls back to anonymous access.
@@ -133,14 +133,10 @@ or malformed file fails closed; it never falls back to anonymous access.
 `docker-compose.nats-auth.yml` mounts one environment's consumer credential
 read-only and refuses a missing source path. The base deployment is unchanged.
 
-Account policy and rollout are owned by NATS through the cross-project
-[btop plan](../../../vedanta-dhobley/docs/plans/btop-multinode.md). The live
-broker remains unauthenticated. Found Footy already supports
-`NATS_CREDS_FILE`, but its worker credential mounts require a coordinated
-producer deployment. That rollout is deferred until joi becomes the production
-environment; see the [workspace decision](../../../vedanta-dhobley/docs/decisions/2026-09-10-defer-nats-authentication.md).
-Keep the existing live configuration unchanged. Never enable broker
-authentication independently or make it a prerequisite for btop.
+Control owns the broker policy and client credentials. The production
+portal on joi uses a dedicated subscriber credential. Keep the development
+broker on luv separate. Change the producer, access policy and subscriber
+together. Production must never subscribe to btop.
 
 The isolated `docker-compose.nats-test.yml` proves authenticated targeted
 event delivery, zero-clip completion, REST snapshot recovery after disconnect,
@@ -150,8 +146,13 @@ the NATS auth and Control private-exporter harnesses, and remove it before them.
 
 ### Message routing
 
-The BFF retains one environment-wide subscription:
-`found-footy.<env>.>`.
+The BFF subscribes once to `found-footy.*.*` on the local broker. It accepts
+only the three suffixes below. A version 1 envelope must contain an object
+payload and repeat the exact wire subject. The producer stamp must match
+the configured environment, `found-footy-dev` on luv or `found-footy-prod`
+on joi. Ignore old environment-prefixed subjects, malformed envelopes and
+unrecognized producers before issuing REST reads or sending SSE updates.
+The stamp detects configuration mistakes. The broker enforces identity.
 
 | NATS suffix | BFF action | Browser SSE action |
 |---|---|---|

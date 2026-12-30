@@ -44,7 +44,7 @@ export interface FoundFootyConfig {
   apiUrl: string  // Go read API base, e.g. http://found-footy-dev-api:8081
   natsUrl?: string // workspace NATS for the live-feed bridge, e.g. nats://nats:4222
   natsCredsPath?: string // server-only credential file, required at account cutover
-  env?: 'dev' | 'prod' // our environment — scopes the NATS subscription to found-footy.<env>.>
+  env?: 'dev' | 'prod' // expected producer stamp on this broker
   signal?: AbortSignal // shuts down this router's bridge with its owning server
 }
 
@@ -115,6 +115,8 @@ interface FixtureStatusEntry {
 }
 
 interface FoundFootyEnvelope {
+  source?: string
+  version?: number
   subject?: string
   payload?: {
     fixtures?: unknown
@@ -299,7 +301,7 @@ export function createFoundFootyRouter(config: FoundFootyConfig): Router {
     record: diagnostics.record,
   })
 
-  // ---- NATS live-feed bridge: found-footy.<env>.> -> targeted browser SSE ----
+  // ---- NATS live-feed bridge: found-footy.*.* -> targeted browser SSE ----
   // REST remains the recovery authority. The status subject is an inline
   // projection; fixture and event dirty-signals are resolved once in the BFF
   // and broadcast to every connected browser.
@@ -335,17 +337,25 @@ export function createFoundFootyRouter(config: FoundFootyConfig): Router {
           })().catch(() => { /* status stream closed */ })
 
           const envName = config.env || 'dev'
-          const sub = nc.subscribe(`found-footy.${envName}.>`)
+          const sub = nc.subscribe('found-footy.*.*')
           await nc.flush()
           broadcast({ type: 'resync', reason: 'nats-connect' })
           for await (const message of sub) {
+            let envelope: FoundFootyEnvelope
             try {
-              const envelope = jc.decode(message.data) as FoundFootyEnvelope
-              const subject = message.subject
-              if (envelope.subject && envelope.subject !== subject) throw new Error('envelope subject mismatch')
-              const topic = foundFootyLiveTopic(subject)
+              envelope = jc.decode(message.data) as FoundFootyEnvelope
+            } catch {
+              diagnostics.record({ stage: 'nats_receipt', outcome: 'failed' })
+              continue
+            }
+            const topic = foundFootyLiveTopic(message.subject, envelope, envName)
+            if (!topic) {
+              diagnostics.record({ stage: 'nats_receipt', outcome: 'ignored' })
+              continue
+            }
+            try {
               const generation = natsGeneration
-              diagnostics.record({ stage: 'nats_receipt', outcome: topic ? 'received' : 'ignored',
+              diagnostics.record({ stage: 'nats_receipt', outcome: 'received',
                 ...(typeof envelope.payload?.event_id === 'string' ? { event_id: envelope.payload.event_id.slice(0, 36) } : {}),
                 ...(typeof envelope.payload?.fixture_id === 'number' ? { fixture_id: envelope.payload.fixture_id } : {}) })
               if (topic === 'fixture_status') {

@@ -22,7 +22,7 @@ const foundFootyConfig = {
   apiUrl: process.env.FOUND_FOOTY_API_URL || '',
   natsUrl: process.env.NATS_URL || '',
   natsCredsPath: process.env.NATS_CREDS_FILE || '',
-  // Scopes the NATS subscription to found-footy.<env>.> — one broker serves both envs.
+  // Check the envelope source on the host-local Found Footy subscription.
   env: (isDev ? 'dev' : 'prod') as 'dev' | 'prod',
 }
 

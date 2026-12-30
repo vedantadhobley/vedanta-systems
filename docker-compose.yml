@@ -37,8 +37,7 @@ services:
       # Found Footy — Pattern B: proxy the Go read API and preserve its public
       # presentation contract. Replaces the old direct Mongo/MinIO reads.
       - FOUND_FOOTY_API_URL=http://found-footy-prod-api:8081
-      # Live-feed bridge: NODE_ENV=production scopes the subscription to found-footy.prod.>
-      # on the shared workspace NATS, fanned to SSE.
+      # Live-feed bridge: the local broker carries found-footy.*.* with source found-footy-prod.
       - NATS_URL=nats://nats:4222
       # Spin Cycle PostgreSQL - connects to spin-cycle-prod-postgres on luv-prod network
       - SPIN_CYCLE_POSTGRES_URI=postgresql://${SPIN_CYCLE_POSTGRES_USER}:${SPIN_CYCLE_POSTGRES_PASS}@spin-cycle-prod-postgres:5432/spincycle

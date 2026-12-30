@@ -17,15 +17,17 @@ function example(name: string) {
 }
 
 test('shared status projection reaches the browser validator', () => {
-  const { subject, payload } = example('found-footy.fixture.status')
-  const type = foundFootyLiveTopic(subject)
+  const envelope = example('found-footy.fixture.status')
+  const { subject, payload } = envelope
+  const type = foundFootyLiveTopic(subject, envelope, 'prod')
   assert.equal(type, 'fixture_status')
   assert.ok(isFootyLiveEvent({ type, fixtures: payload.fixtures }))
 })
 
 test('shared fixture update schedules the expected REST reads', async () => {
-  const { subject, payload } = example('found-footy.fixture.update')
-  assert.equal(foundFootyLiveTopic(subject), 'fixture_update')
+  const envelope = example('found-footy.fixture.update')
+  const { subject, payload } = envelope
+  assert.equal(foundFootyLiveTopic(subject, envelope, 'prod'), 'fixture_update')
   const batches: number[][] = []
   const batcher = createFixtureUpdateBatcher(async ids => { batches.push(ids) })
   batcher.add(payload.fixture_ids)
@@ -34,8 +36,9 @@ test('shared fixture update schedules the expected REST reads', async () => {
 })
 
 test('shared event update requests the changed event and its parent', async () => {
-  const { subject, payload } = example('found-footy.event.update')
-  assert.equal(foundFootyLiveTopic(subject), 'event_update')
+  const envelope = example('found-footy.event.update')
+  const { subject, payload } = envelope
+  assert.equal(foundFootyLiveTopic(subject, envelope, 'prod'), 'event_update')
   const requests: unknown[] = []
   const forward = createEventUpdateForwarder({
     async fetchEvent(id, fixture) { requests.push([id, fixture]); return null },
