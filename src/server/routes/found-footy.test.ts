@@ -304,12 +304,21 @@ test('fixture update batcher coalesces bursty IDs', async () => {
   assert.deepEqual(batches, [[1530158, 1530163, 1530170]])
 })
 
-test('routes only the current Found Footy subjects', () => {
-  assert.equal(foundFootyLiveTopic('found-footy.prod.fixture.status'), 'fixture_status')
-  assert.equal(foundFootyLiveTopic('found-footy.prod.fixture.update'), 'fixture_update')
-  assert.equal(foundFootyLiveTopic('found-footy.prod.event.update'), 'event_update')
-  assert.equal(foundFootyLiveTopic('found-footy.prod.event.video'), null)
-  assert.equal(foundFootyLiveTopic('found-footy.prod.fixture.clock'), null)
+test('routes only host-local subjects from the expected producer', () => {
+  const valid = { source: 'found-footy-prod', subject: 'found-footy.event.update', version: 1, payload: {} }
+  const topic = (subject: string) => foundFootyLiveTopic(subject, { ...valid, subject }, 'prod')
+  assert.equal(topic('found-footy.fixture.status'), 'fixture_status')
+  assert.equal(topic('found-footy.fixture.update'), 'fixture_update')
+  assert.equal(topic(valid.subject), 'event_update')
+  for (const subject of ['found-footy.event.video', 'found-footy.fixture.clock', 'found-footy.prod.event.update',
+    'found-footy.dev.fixture.status', 'found-footy.event.update.extra', 'other.event.update', 'btop.luv.frame']) {
+    assert.equal(topic(subject), null)
+  }
+  assert.equal(foundFootyLiveTopic(valid.subject, valid, 'dev'), null)
+  for (const envelope of [null, {}, { ...valid, subject: 'found-footy.fixture.update' }, { ...valid, source: undefined },
+    { ...valid, subject: undefined }, { ...valid, version: 2 }, { ...valid, payload: null }, { ...valid, payload: [] }]) {
+    assert.equal(foundFootyLiveTopic(valid.subject, envelope, 'prod'), null)
+  }
 })
 
 test('event forwarding preserves both IDs, nullable actors/clock and zero-clip completion without a counter', async () => {
@@ -481,13 +490,21 @@ test('real NATS to REST to SSE preserves direct event presentation and reconnect
   assert.equal(client[0].events[0].presentation_state, 'searching')
 
   sourceEvent = { ...sourceEvent, presentation_state: 'complete', phase: 'complete' }
-  const publish = (subject: string) => nc.publish(subject, codec.encode({
-    version: 1, subject, payload: { event_id: eventId, fixture_id: 1 },
+  const subject = 'found-footy.event.update'
+  const message = { version: 1, subject, source: 'found-footy-dev', payload: { event_id: eventId, fixture_id: 1 } }
+  nc.publish(subject, codec.encode({ ...message, source: 'found-footy-prod' }))
+  nc.publish(subject, codec.encode({ ...message, subject: 'found-footy.fixture.update' }))
+  nc.publish(subject, codec.encode(message))
+  // The ordered status frame marks completion of all earlier dispatches.
+  const statusSubject = 'found-footy.fixture.status'
+  const { presentation_state, clock, status, display } = sourceFixture
+  nc.publish(statusSubject, codec.encode({
+    version: 1, subject: statusSubject, source: message.source,
+    payload: { fixtures: [{ fixture_id: 1, presentation_state, clock, status, display }] },
   }))
-  publish('found-footy.dev.event.video')
-  publish('found-footy.dev.event.update')
   await nc.flush()
   const update = await next('event_update')
+  assert.ok(isFootyLiveEvent(await next('fixture_status')))
   assert.equal(isFootyLiveEvent(update), true)
   if (!isFootyLiveEvent(update)) throw new Error('invalid update')
   client = applyFootyLiveEvent(client, update)

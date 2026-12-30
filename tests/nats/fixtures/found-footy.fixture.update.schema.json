@@ -7,7 +7,8 @@
     { "$ref": "https://schemas.vedanta.systems/nats/envelope.schema.json" }
   ],
   "properties": {
-    "subject": { "pattern": "^found-footy\\.[a-z]+\\.fixture\\.update$" },
+    "source": { "enum": ["found-footy-dev", "found-footy-prod"] },
+    "subject": { "const": "found-footy.fixture.update" },
     "payload": {
       "type": "object",
       "required": ["fixture_ids"],

@@ -79,7 +79,7 @@ Express on `vedanta-systems-{env}-api` reaches other projects over the
 | Caller | Callee | Purpose |
 |---|---|---|
 | `vs-{env}-api` | `found-footy-{env}-api:8081` | fixtures / search / event resolution — preserve the public projection |
-| `vs-{env}-api` | `nats:4222` | live-feed bridge — subscribes `found-footy.<env>.>`, fans to SSE |
+| `vs-{env}-api` | `nats:4222` | live-feed bridge — subscribes `found-footy.*.*`, fans to SSE |
 | `vs-{env}-api` | `garage:3900` | video/download — follows the Go API's 302 to a presigned Garage URL and re-streams the bytes (Garage isn't browser-reachable) |
 
 The joi candidate has no direct database clients for Spin Cycle or

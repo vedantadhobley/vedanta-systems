@@ -31,7 +31,7 @@
     "subject": {
       "type": "string",
       "minLength": 1,
-      "description": "The full NATS subject this was published on, e.g. 'found-footy.prod.fixture.status' or 'btop.luv.frame'."
+      "description": "The full NATS subject this was published on, e.g. 'found-footy.fixture.status' or 'btop.luv.frame'."
     },
     "payload": {
       "type": "object",

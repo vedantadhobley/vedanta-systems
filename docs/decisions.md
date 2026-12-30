@@ -249,3 +249,11 @@ serves old data while it refreshes on demand and returns an empty result
 on a cold failure. Both online and offline deployments use the same
 images. Cache loss affects only the graph. The portal needs no additional
 worker, schedule or database for this feature.
+
+## 2026-12-30 — use one Found Footy subject set per host
+
+Separate brokers on luv and joi isolate the two deployments. Subscribe
+once to the [local live feed](./found-footy-live-data.md#message-routing)
+and check the producer stamp and envelope subject. Roll the producer,
+subscriber and broker policy together. Keeping both subject sets active
+would duplicate REST reads and browser updates.
