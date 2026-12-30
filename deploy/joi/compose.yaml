@@ -23,7 +23,7 @@ services:
       timeout: 5s
 
   api:
-    image: sha256:02e069b3a883395cee898d1242aa635f64ee22d71eb9c38572cf6f27aa31e5cd
+    image: sha256:faabcf7713dde52deae34660a27ef37aaefbde156beb9dfe63a8b809d6f01403
     pull_policy: never
     restart: "no"
     mem_limit: 512m

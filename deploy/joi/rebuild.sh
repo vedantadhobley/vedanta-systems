@@ -7,7 +7,7 @@ cd "$(dirname "$0")/../.."
 out=$1
 [[ -z ${DOCKER_HOST:-} && $(docker context show) == default ]]
 web=a5adbb84b4af95c994f924ac9df1d6df2a5b237f
-api=$web
+api=f5c46dd9b1aed11fa5bbb0543bdb66ea15a7c13d
 deps=vedanta-systems-api:125e641fc1bf4e8584f9da74a9821eb89475c366
 image_id() { docker image inspect --format '{{.Id}}' "$1"; }
 [[ $(image_id "$deps") == sha256:3360e1c6776cdde2773510d5800a652c7d24cc5db012c5736959076d8e40f502 ]]
@@ -58,5 +58,5 @@ check_files() {
 check_files "$(cat frontend-id)" 'cd /app; find dist -type f -exec sha256sum {} +; sha256sum /etc/nginx/conf.d/default.conf | sed "s|  /etc/nginx/conf.d/default.conf$|  nginx.conf|"' \
    49661164f5a2e2380b969f7c624ea6287198ca6eac6ffc720d35707cb5d101bd
 check_files "$(cat api-id)" 'cd /app; find src package.json package-lock.json -type f -exec sha256sum {} +' \
-   0793ff03ac30df718c7c7a218f7b4eaa7a11058c1addfb0887cade927001d720
+   9ce31decaf3a6a23fc76c8af04981cf1533aadfe9c4bfadf686539fbc7a4f4c4
 printf 'Verified application files. Frontend %s, API %s\n' "$(cat frontend-id)" "$(cat api-id)"

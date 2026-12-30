@@ -28,7 +28,9 @@ Project README links still depend on external access from the browser.
 
 The production base `125e641` includes the private monitor guard.
 The candidate removed the two retired integrations in `9cdaa62` and
-`b288cee`. Both images now use `a5adbb8` with the resilient calendar.
+`b288cee`. The frontend remains at `a5adbb8` with the resilient calendar.
+The API at `f5c46dd` uses the [local Found Footy subjects](../../docs/found-footy-live-data.md#message-routing).
+Switch or roll back the API, broker policy and producer together.
 No working copy from the exploration branch enters either image.
 The [declaration](./compose.yaml) records both exact image IDs.
 Retain those images as private archives and verify their IDs after load.
